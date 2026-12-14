@@ -15,6 +15,8 @@ import { HealthController } from './health/health.controller.js';
 import { DeadLettersController } from './ingest/dead-letters.controller.js';
 import { IngestController } from './ingest/ingest.controller.js';
 import { IngestQueue } from './ingest/ingest.queue.js';
+import { MetricsController } from './metrics/metrics.controller.js';
+import { MetricsRepository } from './metrics/metrics.repository.js';
 import { PricesController } from './prices/prices.controller.js';
 import { PricesRepository } from './prices/prices.repository.js';
 import { ApiKeysRepository } from './projects/api-keys.repository.js';
@@ -40,6 +42,7 @@ export class AppModule implements NestModule {
         DeadLettersController,
         IngestController,
         TracesController,
+        MetricsController,
       ],
       providers: [
         { provide: API_CONFIG, useValue: config },
@@ -48,6 +51,7 @@ export class AppModule implements NestModule {
         PricesRepository,
         IngestQueue,
         TracesRepository,
+        MetricsRepository,
         RateLimiter,
         // Order matters: the rate limit applies to the principal that AuthGuard established.
         { provide: APP_GUARD, useClass: AuthGuard },

@@ -8,6 +8,7 @@ import {
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import { type Request, type Response } from 'express';
+import { DatabaseError } from 'pg';
 import { z } from 'zod';
 import { getRequestId } from './request-id.js';
 
@@ -40,6 +41,9 @@ export class ApiError extends HttpException {
 
 export const notFound = (what: string) =>
   new ApiError(HttpStatus.NOT_FOUND, 'not_found', `${what} not found`);
+
+/** What Postgres reports when statement_timeout ends a query. */
+const QUERY_CANCELED = '57014';
 
 const MAX_DETAILS = 20;
 
@@ -109,6 +113,13 @@ function describe(exception: unknown): ClientError {
       code: exception.code,
       message: exception.message,
       ...exception.extra,
+    };
+  }
+  if (exception instanceof DatabaseError && exception.code === QUERY_CANCELED) {
+    return {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'query_timeout',
+      message: 'The query took too long; use narrower filters or a shorter time range',
     };
   }
   const status = clientErrorStatus(exception);
