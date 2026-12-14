@@ -17,6 +17,8 @@
     "demo": "npm run build -w packages/sdk && npm start -w examples/demo-data",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
+    "stack:up": "docker compose --profile app up -d --build --wait",
+    "stack:down": "docker compose --profile app down",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",

@@ -21,9 +21,11 @@ export function loggerOptions(level: string): Params {
         err: describeError,
       },
       wrapSerializers: false,
-      customLogLevel: (_req, res, error) => {
+      customLogLevel: (req, res, error) => {
         if (error !== undefined || res.statusCode >= 500) return 'error';
-        return res.statusCode >= 400 ? 'warn' : 'info';
+        if (res.statusCode >= 400) return 'warn';
+        // Probes arrive every few seconds; only a failing one is worth a line.
+        return req.url?.startsWith('/health/') === true ? 'silent' : 'info';
       },
     },
   };

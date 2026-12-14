@@ -1,6 +1,20 @@
-# Local development dependencies only. The credentials below are throwaway defaults for a
-# database bound to localhost; do not reuse them anywhere else.
+# For local use. "npm run infra:up" starts only Postgres and Redis, "npm run stack:up" also builds
+# and starts the application. The credentials below are throwaway defaults for a database bound to
+# localhost; the application refuses them outside development. Do not reuse them anywhere else.
 name: llmtrace
+
+x-app: &app
+  profiles: [app]
+  mem_limit: 256m
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+x-backend-env: &backend-env
+  NODE_ENV: development
+  DATABASE_URL: postgres://llmtrace:llmtrace@postgres:5432/llmtrace
+  REDIS_URL: redis://redis:6379/0
 
 services:
   postgres:
@@ -42,6 +56,58 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  migrate:
+    <<: *app
+    build: &api-build
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: api
+    image: llmtrace-api
+    command: ['node', 'dist/migrate.js']
+    healthcheck:
+      disable: true
+    environment: *backend-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    build: *api-build
+    image: llmtrace-api
+    environment:
+      <<: *backend-env
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    ports:
+      - '127.0.0.1:4100:4100'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    build:
+      <<: *api-build
+      target: worker
+    image: llmtrace-worker
+    environment: *backend-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  dashboard:
+    <<: *app
+    build:
+      context: .
+      dockerfile: apps/dashboard/Dockerfile
+    image: llmtrace-dashboard
+    environment:
+      API_URL: http://api:4100
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    ports:
+      - '127.0.0.1:4101:4101'
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   postgres-data:
