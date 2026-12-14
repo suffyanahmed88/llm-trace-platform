@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # The same images, ports and throwaway credentials as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: llmtrace
+          POSTGRES_PASSWORD: llmtrace
+          POSTGRES_DB: llmtrace
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U llmtrace -d llmtrace"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ['56379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - run: npm run build
+      - name: Migrate an empty database with the built code, twice
+        run: |
+          npm run db:migrate -w apps/api
+          npm run db:migrate -w apps/api
+        env:
+          NODE_ENV: development
+          DATABASE_URL: postgres://llmtrace:llmtrace@localhost:55432/llmtrace
+          REDIS_URL: redis://localhost:56379/0
