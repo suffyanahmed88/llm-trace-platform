@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type GeneratedApiKey } from '../auth/api-key.js';
-import { type ProjectContext, type ProjectId } from '../auth/project-context.js';
+import { type ProjectContext, type ProjectId } from '../auth/principal.js';
 import { type Position } from '../common/pagination.js';
 import { Database } from '../database/database.js';
 import { type ApiKey } from './projects.schemas.js';

@@ -19,7 +19,12 @@ export async function createApp(config: ApiConfig): Promise<NestExpressApplicati
   app.enableCors({
     origin: config.CORS_ORIGINS,
     allowedHeaders: ['authorization', 'content-type', REQUEST_ID_HEADER],
-    exposedHeaders: [REQUEST_ID_HEADER, 'retry-after'],
+    exposedHeaders: [
+      REQUEST_ID_HEADER,
+      'retry-after',
+      'x-ratelimit-limit',
+      'x-ratelimit-remaining',
+    ],
   });
   setupOpenApi(app);
   app.enableShutdownHooks();

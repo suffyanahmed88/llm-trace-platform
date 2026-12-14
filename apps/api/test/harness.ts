@@ -1,7 +1,7 @@
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
 import { createApp } from '../src/app.js';
-import { type ProjectId } from '../src/auth/project-context.js';
+import { type ProjectId } from '../src/auth/principal.js';
 import { type ApiConfig } from '../src/config/config.js';
 import { Database } from '../src/database/database.js';
 import { type CreatedApiKey, type Project } from '../src/projects/projects.schemas.js';

@@ -20,6 +20,8 @@ const apiShape = {
   PORT: positiveInt.default(4100),
   ADMIN_TOKEN: z.string().min(32, 'must be at least 32 characters; see .env.example'),
   MAX_BODY_BYTES: positiveInt.default(1024 * 1024),
+  /** Sustained requests per minute for one API key; also the largest burst. */
+  RATE_LIMIT_PER_MINUTE: positiveInt.default(600),
   /** Comma-separated browser origins allowed to call the API. Empty means none. */
   CORS_ORIGINS: z
     .string()

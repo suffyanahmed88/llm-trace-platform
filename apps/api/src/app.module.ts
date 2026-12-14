@@ -15,6 +15,8 @@ import { HealthController } from './health/health.controller.js';
 import { ApiKeysRepository } from './projects/api-keys.repository.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectsRepository } from './projects/projects.repository.js';
+import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
+import { RateLimiter } from './rate-limit/rate-limiter.js';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -29,7 +31,10 @@ export class AppModule implements NestModule {
         { provide: API_CONFIG, useValue: config },
         ApiKeysRepository,
         ProjectsRepository,
+        RateLimiter,
+        // Order matters: the rate limit applies to the principal that AuthGuard established.
         { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_GUARD, useClass: RateLimitGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_PIPE, useFactory: validationPipe },
       ],

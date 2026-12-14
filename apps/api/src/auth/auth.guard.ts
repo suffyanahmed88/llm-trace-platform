@@ -13,7 +13,7 @@ import { API_CONFIG, type ApiConfig } from '../config/config.js';
 import { ApiKeysRepository } from '../projects/api-keys.repository.js';
 import { ACCESS_KEY, type Access } from './access.js';
 import { isWellFormedApiKey, sha256 } from './api-key.js';
-import { setProjectContext } from './project-context.js';
+import { setPrincipal } from './principal.js';
 
 /** Global guard. A route that declares nothing requires a project API key. */
 @Injectable()
@@ -41,7 +41,9 @@ export class AuthGuard implements CanActivate {
 
     const authenticated =
       token !== undefined &&
-      (access === 'admin' ? this.isAdminToken(token) : await this.authenticateProject(req, token));
+      (access === 'admin'
+        ? this.authenticateAdmin(req, token)
+        : await this.authenticateProject(req, token));
 
     if (!authenticated) {
       http.getResponse<Response>().setHeader('www-authenticate', 'Bearer');
@@ -55,16 +57,18 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  private isAdminToken(token: string): boolean {
+  private authenticateAdmin(req: Request, token: string): boolean {
     // Hashing first gives timingSafeEqual the equal-length inputs it requires.
-    return timingSafeEqual(sha256(token), this.adminTokenHash);
+    if (!timingSafeEqual(sha256(token), this.adminTokenHash)) return false;
+    setPrincipal(req, { kind: 'admin' });
+    return true;
   }
 
   private async authenticateProject(req: Request, key: string): Promise<boolean> {
     if (!isWellFormedApiKey(key)) return false;
     const context = await this.apiKeys.authenticate(sha256(key));
     if (context === undefined) return false;
-    setProjectContext(req, context);
+    setPrincipal(req, { kind: 'project', ...context });
     return true;
   }
 }
