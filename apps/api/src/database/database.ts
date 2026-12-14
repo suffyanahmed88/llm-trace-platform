@@ -1,6 +1,10 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
-import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { Pool, type PoolClient, type QueryResultRow, TypeOverrides, types } from 'pg';
 import { CORE_CONFIG, type CoreConfig } from '../config/config.js';
+
+/** Timestamps leave the database as ISO 8601 UTC strings, the form used by the API and cursors. */
+const typeOverrides = new TypeOverrides();
+typeOverrides.setTypeParser(types.builtins.TIMESTAMPTZ, (value) => new Date(value).toISOString());
 
 export interface Queryable {
   query<Row extends QueryResultRow>(text: string, values?: unknown[]): Promise<{ rows: Row[] }>;
@@ -20,6 +24,7 @@ export class Database implements Queryable, OnApplicationShutdown {
       // Client-side limit, for when the server or the network stops responding.
       query_timeout: 20_000,
       application_name: 'llm-trace',
+      types: typeOverrides,
     });
     // An idle client losing its connection emits here; unhandled, it would crash the process.
     this.pool.on('error', (error) => {

@@ -5,12 +5,16 @@ import {
   Module,
   type NestModule,
 } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { json } from 'express';
+import { AuthGuard } from './auth/auth.guard.js';
 import { ErrorFilter, validationPipe } from './common/errors.js';
 import { API_CONFIG, type ApiConfig } from './config/config.js';
 import { CoreModule } from './core.module.js';
 import { HealthController } from './health/health.controller.js';
+import { ApiKeysRepository } from './projects/api-keys.repository.js';
+import { ProjectsController } from './projects/projects.controller.js';
+import { ProjectsRepository } from './projects/projects.repository.js';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -20,9 +24,12 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [CoreModule.register(config)],
-      controllers: [HealthController],
+      controllers: [HealthController, ProjectsController],
       providers: [
         { provide: API_CONFIG, useValue: config },
+        ApiKeysRepository,
+        ProjectsRepository,
+        { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_PIPE, useFactory: validationPipe },
       ],

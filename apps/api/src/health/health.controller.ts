@@ -2,6 +2,7 @@ import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { type Response } from 'express';
 import { z } from 'zod';
+import { Public } from '../auth/access.js';
 import { Database } from '../database/database.js';
 import { RedisClient } from '../redis/redis.js';
 
@@ -15,6 +16,7 @@ const readinessSchema = z.object({
 type Readiness = z.infer<typeof readinessSchema>;
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

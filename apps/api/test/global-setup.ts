@@ -1,9 +1,11 @@
 import { Client } from 'pg';
+import { migrate } from '../src/database/migrations.js';
 import { TEST_DATABASE_URL } from './env.js';
 
 /**
- * Creates the test database if it is missing. Nothing is ever dropped or truncated: every test
- * creates its own projects and IDs, so leftovers from earlier runs cannot affect it.
+ * Creates the test database if it is missing and applies pending migrations. Nothing is ever
+ * dropped or truncated: every test creates its own projects and IDs, so leftovers from earlier
+ * runs cannot affect it.
  */
 export default async function setup(): Promise<void> {
   const url = new URL(TEST_DATABASE_URL);
@@ -22,4 +24,5 @@ export default async function setup(): Promise<void> {
   } finally {
     await client.end();
   }
+  await migrate(TEST_DATABASE_URL);
 }
