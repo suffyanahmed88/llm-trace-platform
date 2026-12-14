@@ -32,7 +32,7 @@ export class ApiError extends HttpException {
     status: HttpStatus,
     readonly code: string,
     message: string,
-    readonly details?: ErrorDetail[],
+    readonly extra: { details?: ErrorDetail[]; retryAfterSeconds?: number } = {},
   ) {
     super(message, status);
   }
@@ -50,10 +50,14 @@ export const validationPipe = () =>
         HttpStatus.BAD_REQUEST,
         'validation_failed',
         `Request validation failed with ${issues.length} issue(s)`,
-        issues.slice(0, MAX_DETAILS).map((issue) => ({
-          path: (issue.path ?? []).map((s) => String(typeof s === 'object' ? s.key : s)).join('.'),
-          message: issue.message,
-        })),
+        {
+          details: issues.slice(0, MAX_DETAILS).map((issue) => ({
+            path: (issue.path ?? [])
+              .map((segment) => String(typeof segment === 'object' ? segment.key : segment))
+              .join('.'),
+            message: issue.message,
+          })),
+        },
       ),
   });
 
@@ -73,15 +77,16 @@ export class ErrorFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const res = http.getResponse<Response>();
     const requestId = getRequestId(http.getRequest<Request>());
-    const { status, code, message, details } = describe(exception);
+    const { status, code, message, details, retryAfterSeconds } = describe(exception);
 
-    if (status >= 500) {
+    if (status >= 500 && !(exception instanceof ApiError)) {
       this.logger.error({ err: exception, requestId, code }, 'Request failed');
     }
     if (res.headersSent) {
       res.end();
       return;
     }
+    if (retryAfterSeconds !== undefined) res.setHeader('retry-after', retryAfterSeconds);
     const body: ErrorResponse = {
       error: { code, message, requestId, ...(details && { details }) },
     };
@@ -89,13 +94,21 @@ export class ErrorFilter implements ExceptionFilter {
   }
 }
 
-function describe(exception: unknown) {
+interface ClientError {
+  status: number;
+  code: string;
+  message: string;
+  details?: ErrorDetail[];
+  retryAfterSeconds?: number;
+}
+
+function describe(exception: unknown): ClientError {
   if (exception instanceof ApiError) {
     return {
       status: exception.getStatus(),
       code: exception.code,
       message: exception.message,
-      details: exception.details,
+      ...exception.extra,
     };
   }
   const status = clientErrorStatus(exception);

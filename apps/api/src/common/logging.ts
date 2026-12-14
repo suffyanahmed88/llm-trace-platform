@@ -44,9 +44,10 @@ export interface ErrorDescription {
  */
 export function describeError(error: unknown): ErrorDescription {
   if (error instanceof DatabaseError) {
+    const constraint = error.constraint === undefined ? '' : ` (${error.constraint})`;
     return {
       type: 'DatabaseError',
-      message: `Postgres error ${error.code ?? 'unknown'}`,
+      message: `Postgres error ${error.code ?? 'unknown'}${constraint}`,
       code: error.code,
       constraint: error.constraint,
       table: error.table,

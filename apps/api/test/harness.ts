@@ -1,10 +1,14 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { type INestApplicationContext } from '@nestjs/common';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
 import { createApp } from '../src/app.js';
 import { type ProjectId } from '../src/auth/principal.js';
-import { type ApiConfig } from '../src/config/config.js';
+import { type ApiConfig, type WorkerConfig } from '../src/config/config.js';
 import { Database } from '../src/database/database.js';
+import { IngestQueue } from '../src/ingest/ingest.queue.js';
 import { type CreatedApiKey, type Project } from '../src/projects/projects.schemas.js';
+import { startWorker } from '../src/worker.module.js';
 import { ADMIN_TOKEN, testConfig } from './env.js';
 
 type Method = 'get' | 'post' | 'delete';
@@ -35,13 +39,16 @@ export interface TestProject {
 export class Harness {
   readonly admin: ApiClient;
   readonly db: Database;
+  readonly queue: IngestQueue;
+  private readonly workers: INestApplicationContext[] = [];
 
   private constructor(
     readonly app: NestExpressApplication,
-    readonly config: ApiConfig,
+    readonly config: ApiConfig & WorkerConfig,
   ) {
     this.admin = new ApiClient(app, ADMIN_TOKEN);
     this.db = app.get(Database);
+    this.queue = app.get(IngestQueue);
   }
 
   static async start(env: Record<string, string> = {}): Promise<Harness> {
@@ -61,5 +68,29 @@ export class Harness {
 
   clientFor = (token: string) => new ApiClient(this.app, token);
 
-  stop = () => this.app.close();
+  async startWorker(): Promise<INestApplicationContext> {
+    const worker = await startWorker(this.config);
+    this.workers.push(worker);
+    return worker;
+  }
+
+  /** Waits until every accepted batch is either stored or a dead letter. */
+  async drain(): Promise<void> {
+    const deadline = Date.now() + 15_000;
+    while ((await this.queue.pending()) > 0) {
+      if (Date.now() > deadline) throw new Error('The ingest queue did not drain');
+      await sleep(10);
+    }
+  }
+
+  /** Sends a batch and waits for it to be stored. */
+  async ingest(client: ApiClient, batch: object): Promise<void> {
+    await client.post('/v1/ingest', batch).expect(202);
+    await this.drain();
+  }
+
+  async stop(): Promise<void> {
+    await Promise.all(this.workers.map((worker) => worker.close()));
+    await this.app.close();
+  }
 }

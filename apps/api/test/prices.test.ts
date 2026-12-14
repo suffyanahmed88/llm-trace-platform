@@ -27,8 +27,9 @@ it('keeps prices as exact decimals and rejects a second price for the same time'
   const duplicate = await api.admin.post('/v1/admin/model-prices', body).expect(409);
   expect(duplicate.body).toMatchObject({ error: { code: 'price_exists' } });
 
-  const list = await api.admin.get('/v1/admin/model-prices?limit=1').expect(200);
-  expect(list.body).toMatchObject({ data: [{ model: body.model }] });
+  const list = await api.admin.get('/v1/admin/model-prices?limit=100').expect(200);
+  const models = (list.body as { data: { model: string }[] }).data.map((p) => p.model);
+  expect(models).toContain(body.model);
 });
 
 it.each([

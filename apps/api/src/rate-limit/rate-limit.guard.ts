@@ -35,8 +35,9 @@ export class RateLimitGuard implements CanActivate {
     res.setHeader('x-ratelimit-limit', decision.limit);
     res.setHeader('x-ratelimit-remaining', decision.remaining);
     if (!decision.allowed) {
-      res.setHeader('retry-after', Math.ceil(decision.retryAfterMs / 1000));
-      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'rate_limited', 'Too many requests');
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'rate_limited', 'Too many requests', {
+        retryAfterSeconds: Math.ceil(decision.retryAfterMs / 1000),
+      });
     }
     return true;
   }
