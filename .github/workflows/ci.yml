@@ -45,6 +45,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
@@ -58,3 +59,25 @@ jobs:
           NODE_ENV: development
           DATABASE_URL: postgres://llmtrace:llmtrace@localhost:55432/llmtrace
           REDIS_URL: redis://localhost:56379/0
+
+  # Builds the Docker images, starts the stack the way the README describes, and tests it in a browser.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run stack:up
+      - run: npm run demo > /dev/null # it prints an API key
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Show container logs
+        if: failure()
+        run: docker compose --profile app logs --tail 200
