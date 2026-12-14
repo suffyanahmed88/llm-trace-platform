@@ -4,8 +4,8 @@ Tracing for LLM applications. A TypeScript SDK records traces: trees of LLM, too
 service stores them asynchronously and calculates token costs. A dashboard shows individual traces, and cost, latency
 and errors over time.
 
-**Status:** the SDK, the API with its worker, and the dashboard work today. Evaluations are next on the
-[roadmap](#roadmap) and are not built yet.
+**Status:** the SDK, the API with its worker, and the dashboard work today. Datasets and evaluations work through the
+API; comparing runs and their dashboard pages are next on the [roadmap](#roadmap).
 
 ![Metrics page with cost, tokens, latency and error rate of a demo project](docs/images/metrics.png)
 
@@ -22,11 +22,14 @@ _Screenshots of the running dashboard. All data in them is invented and comes fr
 - **Calculate costs** from a versioned price table. An unknown model has an unknown cost (`null`), not a zero cost.
 - **Explore** traces in the dashboard or through the API: filters, keyset pagination, and a trace as a span tree.
 - **Aggregate** cost, tokens, p50/p95 latency and error rate by model and time bucket.
+- **Evaluate** a prompt or model against a versioned dataset, with deterministic scorers and an optional LLM judge with
+  a budget. Missing items and scorer errors are shown, never hidden in an average.
 - **Isolate projects.** Each project has its own hashed, revocable API keys, and every query is scoped by the key.
 
-[docs/architecture.md](docs/architecture.md) describes the design, the data model and all resource limits. Two
-decision records go deeper: [how ingest stays correct](docs/adr/0001-queued-convergent-ingest.md) and
-[credentials and isolation](docs/adr/0002-credentials-and-tenant-isolation.md).
+[docs/architecture.md](docs/architecture.md) describes the design, the data model and all resource limits. Three
+decision records go deeper: [how ingest stays correct](docs/adr/0001-queued-convergent-ingest.md),
+[credentials and isolation](docs/adr/0002-credentials-and-tenant-isolation.md), and
+[how evaluations are scored without paying twice](docs/adr/0003-evaluation-scoring.md).
 
 **Stack:** TypeScript, NestJS, Next.js, PostgreSQL 17, Redis 8 with BullMQ, Zod, Vitest, Playwright, Docker, GitHub
 Actions.
@@ -115,6 +118,10 @@ curl -s 'localhost:4100/v1/metrics/llm?from=2026-06-01T00:00:00Z&to=2026-06-02T0
 | `GET /v1/datasets`, `.../:datasetId`    | API key    | List datasets, get one                                                      |
 | `/v1/datasets/:datasetId/versions`      | API key    | Publish and list versions; `.../:version` and `.../:version/items` read one |
 | `POST .../:datasetId/items/from-span`   | API key    | Publish a version with one more item, taken from a span                     |
+| `PUT /v1/evaluation-runs/:runId`        | API key    | Create an evaluation run; `GET` returns its progress and summary            |
+| `GET /v1/evaluation-runs`               | API key    | List runs; filter by dataset                                                |
+| `.../evaluation-runs/:runId/results`    | API key    | Submit outputs; list items with their scores, optionally only problems      |
+| `.../:runId/finish`, `.../cancel`       | API key    | Stop taking results; stop scoring                                           |
 | `/v1/admin/projects`, `.../api-keys`    | operator   | Create and list projects; create, list and revoke keys                      |
 | `/v1/admin/model-prices`                | operator   | Add and list price versions                                                 |
 | `/v1/admin/dead-letters`                | operator   | List, retry and delete batches that could not be stored                     |
@@ -162,6 +169,9 @@ docs/                 architecture and decision records
 - There are no user accounts or roles, and no audit log. The dashboard is opened with a project API key, so everyone
   who has the key sees the whole project. Projects, keys and prices are managed only through the admin API, with a
   shared operator token.
+- The judge adapter was tested against a local server that imitates the Chat Completions API, never against a live one.
+  The default judge is a fake that compares words.
+- A judge can be wrong, and text in the output it grades can influence it despite the separation.
 - The rate limiter allows requests when Redis is unavailable. Failed logins, in the API and in the dashboard, are not
   limited by IP address; a public deployment should do that at its proxy, which also has to provide HTTPS.
 - The dashboard shows times in UTC and does not refresh by itself.
@@ -174,8 +184,7 @@ docs/                 architecture and decision records
 
 Not built yet, in the planned order:
 
-1. **Evaluations:** datasets, deterministic scorers, an LLM judge behind a provider interface, and comparison of runs
-   to catch regressions, with their own dashboard pages.
+1. **Evaluations:** comparison of runs to catch regressions, a command for CI, and dashboard pages.
 2. **Operations:** a metrics endpoint, retention, a runbook, a load test and a threat model.
 3. **Further metrics**, such as breakdowns by environment, user and span type.
 

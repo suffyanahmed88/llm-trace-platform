@@ -1,4 +1,5 @@
 export * from './datasets.js';
+export * from './evaluations.js';
 export * from './json.js';
 export * from './json-schema.js';
 export * from './metrics.js';

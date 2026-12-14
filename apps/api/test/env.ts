@@ -23,6 +23,10 @@ export function testConfig(overrides: Record<string, string> = {}): ApiConfig & 
     REDIS_PREFIX: `test-${crypto.randomUUID()}`,
     ADMIN_TOKEN,
     INGEST_RETRY_DELAY_MS: '20',
+    // The sweep finds the work of every project in the database, also that of other test files.
+    // Tests that need it set a short interval.
+    EVALUATION_SWEEP_INTERVAL_MS: '3600000',
+    JUDGE_RETRY_DELAY_MS: '1',
     ...overrides,
   };
   return { ...loadWorkerConfig(env), ...loadApiConfig(env) };

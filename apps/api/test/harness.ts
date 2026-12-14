@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { type Project } from '@llm-trace/contracts';
+import { type EvaluationRunDetail, type Project } from '@llm-trace/contracts';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
 import { createApp } from '../src/app.js';
@@ -11,7 +11,7 @@ import { type CreatedApiKey } from '../src/projects/projects.schemas.js';
 import { createWorker } from '../src/worker.module.js';
 import { ADMIN_TOKEN, testConfig } from './env.js';
 
-type Method = 'get' | 'post' | 'delete';
+type Method = 'get' | 'post' | 'put' | 'delete';
 
 /** An authenticated client, for a project or for the admin. */
 export class ApiClient {
@@ -22,6 +22,7 @@ export class ApiClient {
 
   get = (path: string) => this.send('get', path);
   post = (path: string, body?: object) => this.send('post', path).send(body);
+  put = (path: string, body: object) => this.send('put', path).send(body);
   delete = (path: string) => this.send('delete', path);
 
   private send(method: Method, path: string): Test {
@@ -88,6 +89,18 @@ export class Harness {
   async ingest(client: ApiClient, batch: object): Promise<void> {
     await client.post('/v1/ingest', batch).expect(202);
     await this.drain();
+  }
+
+  /** Waits until no score of a run is pending. */
+  async waitForScores(client: ApiClient, runId: string): Promise<EvaluationRunDetail> {
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const res = await client.get(`/v1/evaluation-runs/${runId}`).expect(200);
+      const run = res.body as EvaluationRunDetail;
+      if (run.scorers.every((scorer) => scorer.pending === 0)) return run;
+      if (Date.now() > deadline) throw new Error(`The run ${runId} was not scored in time`);
+      await sleep(20);
+    }
   }
 
   async stop(): Promise<void> {
