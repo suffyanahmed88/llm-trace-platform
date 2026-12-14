@@ -1,0 +1,30 @@
+{
+  "name": "@llm-trace/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next dev -p 4101",
+    "build": "next build",
+    "start": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next start -p 4101",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:e2e": "node --env-file-if-exists=../../.env ../../node_modules/@playwright/test/cli.js test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@llm-trace/contracts": "^0.1.0",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

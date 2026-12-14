@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --hover: #f1f1f1;
+  --ink: #191919;
+  --muted: #5f5f5f;
+  --line: #e2e2e2;
+  --axis: #c2c2c2;
+  --accent: #1b64be;
+  --danger: #b3261e;
+
+  /* Chart colours, in fixed order. Checked for contrast and colour-blind separation. */
+  --series-0: #257de0;
+  --series-1: #f47230;
+  --series-2: #00b894;
+  --series-3: #f2a600;
+  --series-other: #8a8a8a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --hover: #262626;
+    --ink: #efefef;
+    --muted: #a3a3a3;
+    --line: #303030;
+    --axis: #474747;
+    --accent: #84b9f3;
+    --danger: #ff9a94;
+
+    --series-0: #338ced;
+    --series-1: #e76624;
+    --series-2: #00a888;
+    --series-3: #d28e05;
+    --series-other: #7d7d7d;
+  }
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-axis: var(--axis);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-sm text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+
+  .field {
+    @apply h-9 w-full rounded-md border border-axis bg-surface px-2 text-ink;
+  }
+
+  .button {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-axis bg-surface px-3 font-medium text-ink hover:bg-hover disabled:cursor-default disabled:opacity-60;
+  }
+
+  .data-table {
+    @apply w-full text-left tabular-nums;
+
+    th {
+      @apply px-3 py-2 font-medium;
+    }
+
+    thead th {
+      @apply whitespace-nowrap text-muted;
+    }
+
+    td {
+      @apply px-3 py-2;
+    }
+
+    tbody :is(th, td) {
+      @apply border-t border-line;
+    }
+  }
+}
