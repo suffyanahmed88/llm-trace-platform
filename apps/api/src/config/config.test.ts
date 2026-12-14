@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadApiConfig, loadCoreConfig } from './config.js';
+import { loadApiConfig, loadCoreConfig, loadWorkerConfig } from './config.js';
 
 const env = {
   DATABASE_URL: 'postgres://app:long-random-value@db.internal:5432/llmtrace',
@@ -43,6 +43,13 @@ describe('configuration', () => {
       'http://localhost:3000',
     ]);
     expect(() => loadApiConfig({ ...env, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
+  });
+
+  it('needs a model and, in the worker only, a key for a real judge', () => {
+    const judge = { ...env, JUDGE_PROVIDER: 'openai' };
+    expect(() => loadApiConfig(judge)).toThrow(/JUDGE_MODEL/);
+    expect(() => loadApiConfig({ ...judge, JUDGE_MODEL: 'm' })).not.toThrow();
+    expect(() => loadWorkerConfig({ ...judge, JUDGE_MODEL: 'm' })).toThrow(/JUDGE_API_KEY/);
   });
 
   it('never echoes the rejected value', () => {

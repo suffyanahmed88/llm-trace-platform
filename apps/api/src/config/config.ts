@@ -16,16 +16,47 @@ const coreShape = {
   REDIS_PREFIX: z.string().min(1).default('llmtrace'),
 };
 
+/** What the fake judge does instead of calling a model. */
+export const FAKE_JUDGE_MODEL = 'word-overlap';
+
+/** Also in the API, which records on each run which judge it was created for. */
+const judgeShape = {
+  /** fake compares words and needs no key. openai is any server with that API. */
+  JUDGE_PROVIDER: z.enum(['fake', 'openai']).default('fake'),
+  JUDGE_MODEL: z.string().max(200).default(''),
+};
+
+const judgeWorkerShape = {
+  JUDGE_API_KEY: z.string().default(''),
+  JUDGE_BASE_URL: z
+    .url({ protocol: /^https?$/ })
+    .default('https://api.openai.com/v1')
+    .transform((url) => url.replace(/\/$/, '')),
+  /** Calls in parallel for each run that is being scored. */
+  JUDGE_CONCURRENCY: positiveInt.max(50).default(4),
+  /** Includes the hidden reasoning of some models. */
+  JUDGE_MAX_OUTPUT_TOKENS: positiveInt.default(1_000),
+  JUDGE_TIMEOUT_MS: positiveInt.max(300_000).default(30_000),
+  JUDGE_RETRY_DELAY_MS: positiveInt.default(1_000),
+};
+
 const workerShape = {
   ...coreShape,
+  ...judgeShape,
+  ...judgeWorkerShape,
   /** Batches stored in parallel. Each uses one database connection while it runs. */
   INGEST_CONCURRENCY: positiveInt.default(4),
+  /** Evaluation runs scored in parallel. */
+  EVALUATION_CONCURRENCY: positiveInt.default(2),
+  /** How often a worker looks for scores that were left behind. */
+  EVALUATION_SWEEP_INTERVAL_MS: positiveInt.default(5_000),
   /** Serves the worker's health checks only. */
   WORKER_PORT: positiveInt.default(4110),
 };
 
 const apiShape = {
   ...coreShape,
+  ...judgeShape,
   PORT: positiveInt.default(4100),
   ADMIN_TOKEN: z.string().min(32, 'must be at least 32 characters; see .env.example'),
   MAX_BODY_BYTES: positiveInt.default(1024 * 1024),
@@ -46,6 +77,7 @@ const apiShape = {
 };
 
 type CoreEnv = z.infer<z.ZodObject<typeof coreShape>>;
+type JudgeEnv = z.infer<z.ZodObject<typeof judgeShape>>;
 
 /** The password in docker-compose.yml is public knowledge. */
 const LOCAL_DATABASE_PASSWORD = 'llmtrace';
@@ -69,9 +101,25 @@ function requireRealSecrets(env: CoreEnv, ctx: z.RefinementCtx): void {
   }
 }
 
+function requireJudgeModel(env: JudgeEnv, ctx: z.RefinementCtx): void {
+  if (env.JUDGE_PROVIDER === 'openai' && env.JUDGE_MODEL === '') {
+    ctx.addIssue({ code: 'custom', path: ['JUDGE_MODEL'], message: 'must name the judge model' });
+  }
+}
+
+function requireJudgeKey(env: JudgeEnv & { JUDGE_API_KEY: string }, ctx: z.RefinementCtx): void {
+  if (env.JUDGE_PROVIDER === 'openai' && env.JUDGE_API_KEY === '') {
+    ctx.addIssue({ code: 'custom', path: ['JUDGE_API_KEY'], message: 'is required' });
+  }
+}
+
 const coreSchema = z.object(coreShape).superRefine(requireRealSecrets);
-const workerSchema = z.object(workerShape).superRefine(requireRealSecrets);
-const apiSchema = z.object(apiShape).superRefine(requireRealSecrets);
+const workerSchema = z
+  .object(workerShape)
+  .superRefine(requireRealSecrets)
+  .superRefine(requireJudgeModel)
+  .superRefine(requireJudgeKey);
+const apiSchema = z.object(apiShape).superRefine(requireRealSecrets).superRefine(requireJudgeModel);
 
 export type CoreConfig = z.infer<typeof coreSchema>;
 export type WorkerConfig = z.infer<typeof workerSchema>;
@@ -96,3 +144,9 @@ function parseEnv<T>(schema: z.ZodType<T>, env: Env): T {
 export const loadCoreConfig = (env: Env): CoreConfig => parseEnv(coreSchema, env);
 export const loadWorkerConfig = (env: Env): WorkerConfig => parseEnv(workerSchema, env);
 export const loadApiConfig = (env: Env): ApiConfig => parseEnv(apiSchema, env);
+
+/** The judge that the workers use, as far as the API needs to know it. */
+export const judgeIdentity = (env: JudgeEnv) =>
+  env.JUDGE_PROVIDER === 'fake'
+    ? { provider: 'fake', model: FAKE_JUDGE_MODEL, isFree: true }
+    : { provider: env.JUDGE_PROVIDER, model: env.JUDGE_MODEL, isFree: false };
