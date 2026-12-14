@@ -24,6 +24,11 @@ export const timestampInput = z.iso
 
 export const timestampOutput = z.iso.datetime();
 
+/** Money is exchanged as decimal strings, never as floating point. */
+export const usdAmount = z
+  .string()
+  .regex(/^\d{1,6}(\.\d{1,10})?$/, 'must be a decimal string with at most 10 decimal places');
+
 /** IDs of traces and spans. Accepts UUIDs, OpenTelemetry hex IDs, ULIDs and similar. */
 export const clientId = z
   .string()
