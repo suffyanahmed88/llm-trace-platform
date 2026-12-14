@@ -12,6 +12,8 @@ import { ErrorFilter, validationPipe } from './common/errors.js';
 import { API_CONFIG, type ApiConfig } from './config/config.js';
 import { CoreModule } from './core.module.js';
 import { HealthController } from './health/health.controller.js';
+import { PricesController } from './prices/prices.controller.js';
+import { PricesRepository } from './prices/prices.repository.js';
 import { ApiKeysRepository } from './projects/api-keys.repository.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectsRepository } from './projects/projects.repository.js';
@@ -26,11 +28,12 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [CoreModule.register(config)],
-      controllers: [HealthController, ProjectsController],
+      controllers: [HealthController, ProjectsController, PricesController],
       providers: [
         { provide: API_CONFIG, useValue: config },
         ApiKeysRepository,
         ProjectsRepository,
+        PricesRepository,
         RateLimiter,
         // Order matters: the rate limit applies to the principal that AuthGuard established.
         { provide: APP_GUARD, useClass: AuthGuard },

@@ -5,13 +5,13 @@ import { Admin } from '../auth/access.js';
 import { generateApiKey } from '../auth/api-key.js';
 import { errorResponseSchema, notFound } from '../common/errors.js';
 import {
-  decodeCursor,
+  creationPosition,
   type Page,
   type PageQuery,
   pageQuerySchema,
   pageSchema,
-  type Position,
   toPage,
+  uuidCursor,
 } from '../common/pagination.js';
 import { ApiKeysRepository } from './api-keys.repository.js';
 import { ProjectsRepository } from './projects.repository.js';
@@ -27,10 +27,6 @@ import {
 } from './projects.schemas.js';
 
 const uuid = z.uuid();
-const byCreation = (row: { createdAt: string; id: string }): Position => ({
-  at: row.createdAt,
-  id: row.id,
-});
 
 @ApiTags('admin')
 @Admin()
@@ -54,8 +50,8 @@ export class ProjectsController {
   @ApiOperation({ summary: 'List projects, newest first' })
   @ApiResponse({ status: 200, standardSchema: pageSchema(projectSchema) })
   async list(@Query({ schema: pageQuerySchema }) query: PageQuery): Promise<Page<Project>> {
-    const rows = await this.projects.list(query.limit + 1, uuidPosition(query.cursor));
-    return toPage(rows, query.limit, byCreation);
+    const rows = await this.projects.list(query.limit + 1, uuidCursor(query.cursor));
+    return toPage(rows, query.limit, creationPosition);
   }
 
   @Post(':projectId/api-keys')
@@ -81,8 +77,8 @@ export class ProjectsController {
     @Query({ schema: pageQuerySchema }) query: PageQuery,
   ): Promise<Page<ApiKey>> {
     if (!(await this.projects.exists(projectId))) throw notFound('Project');
-    const rows = await this.apiKeys.list(projectId, query.limit + 1, uuidPosition(query.cursor));
-    return toPage(rows, query.limit, byCreation);
+    const rows = await this.apiKeys.list(projectId, query.limit + 1, uuidCursor(query.cursor));
+    return toPage(rows, query.limit, creationPosition);
   }
 
   @Delete(':projectId/api-keys/:keyId')
@@ -97,6 +93,3 @@ export class ProjectsController {
     if (!(await this.apiKeys.revoke(projectId, keyId))) throw notFound('API key');
   }
 }
-
-const uuidPosition = (cursor: string | undefined): Position | undefined =>
-  cursor === undefined ? undefined : decodeCursor(cursor, uuid);

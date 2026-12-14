@@ -54,3 +54,12 @@ export function toPage<Item>(
   const hasMore = rows.length > limit && last !== undefined;
   return { data, nextCursor: hasMore ? encodeCursor(positionOf(last)) : null };
 }
+
+/** For the admin lists, which are ordered by creation time and have UUID keys. */
+export const creationPosition = (row: { createdAt: string; id: string }): Position => ({
+  at: row.createdAt,
+  id: row.id,
+});
+
+export const uuidCursor = (cursor: string | undefined): Position | undefined =>
+  cursor === undefined ? undefined : decodeCursor(cursor, z.uuid());
