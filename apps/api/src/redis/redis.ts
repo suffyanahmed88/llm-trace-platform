@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { Redis } from 'ioredis';
 
@@ -8,7 +9,6 @@ import { Redis } from 'ioredis';
 export class RedisClient extends Redis implements OnModuleInit, OnApplicationShutdown {
   constructor(url: string) {
     super(url, {
-      lazyConnect: true,
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
       commandTimeout: 3_000,
@@ -19,9 +19,12 @@ export class RedisClient extends Redis implements OnModuleInit, OnApplicationShu
     });
   }
 
-  /** Waits for the first attempt only. If it fails, queries still work and ioredis keeps retrying. */
+  /**
+   * Waits until the connection is ready or an attempt has failed. If Redis is down the API still
+   * starts, because queries do not need it, and ioredis keeps reconnecting.
+   */
   async onModuleInit(): Promise<void> {
-    await this.connect().catch(() => undefined);
+    if (this.status !== 'ready') await once(this, 'ready').catch(() => undefined);
   }
 
   onApplicationShutdown(): void {

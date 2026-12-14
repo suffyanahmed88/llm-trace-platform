@@ -32,7 +32,7 @@ export class IngestQueue implements OnModuleDestroy {
   private readonly queue: Queue<IngestJob>;
 
   constructor(
-    redis: RedisClient,
+    private readonly redis: RedisClient,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
   ) {
     this.queue = new Queue<IngestJob>(INGEST_QUEUE, {
@@ -56,9 +56,9 @@ export class IngestQueue implements OnModuleDestroy {
     const batchId = randomUUID();
     let backlog: number;
     try {
-      backlog = await this.queue.getJobCountByTypes('wait', 'active', 'delayed');
+      backlog = await this.pending();
       if (backlog < this.config.INGEST_MAX_BACKLOG) {
-        await this.queue.add('batch', job, { jobId: batchId });
+        await this.connected().add('batch', job, { jobId: batchId });
         return batchId;
       }
     } catch (error) {
@@ -70,14 +70,15 @@ export class IngestQueue implements OnModuleDestroy {
   }
 
   /** Batches that are accepted but not stored yet. */
-  pending(): Promise<number> {
-    return this.queue.getJobCountByTypes('wait', 'active', 'delayed');
+  async pending(): Promise<number> {
+    return this.connected().getJobCountByTypes('wait', 'active', 'delayed');
   }
 
   async deadLetters(limit: number): Promise<{ total: number; jobs: Job<IngestJob>[] }> {
+    const queue = this.connected();
     const [total, jobs] = await Promise.all([
-      this.queue.getFailedCount(),
-      this.queue.getFailed(0, limit - 1),
+      queue.getFailedCount(),
+      queue.getFailed(0, limit - 1),
     ]);
     return { total, jobs };
   }
@@ -96,11 +97,17 @@ export class IngestQueue implements OnModuleDestroy {
     await this.queue.close();
   }
 
+  /** BullMQ waits for a connection without a time limit, so requests check for one first. */
+  private connected(): Queue<IngestJob> {
+    if (this.redis.status !== 'ready') throw unavailable('The ingest queue is unavailable');
+    return this.queue;
+  }
+
   private async withDeadLetter(
     batchId: string,
     action: (job: Job<IngestJob>) => Promise<void>,
   ): Promise<boolean> {
-    const job = await this.queue.getJob(batchId);
+    const job = await this.connected().getJob(batchId);
     if (job === undefined || !(await job.isFailed())) return false;
     try {
       await action(job);

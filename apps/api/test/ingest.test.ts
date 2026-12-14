@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ProjectId } from '../src/auth/principal.js';
 import { IngestRepository } from '../src/ingest/ingest.repository.js';
 import { ingestBatchSchema } from '../src/ingest/ingest.schemas.js';
@@ -196,11 +196,11 @@ describe('failures', () => {
   let api: Harness;
   let project: TestProject;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     api = await Harness.start({ INGEST_MAX_ATTEMPTS: '3', INGEST_MAX_BACKLOG: '2' });
     project = await api.createProject();
   });
-  afterAll(() => api.stop());
+  afterEach(() => api.stop());
 
   const listDeadLetters = async () => {
     const res = await api.admin.get('/v1/admin/dead-letters').expect(200);
@@ -255,6 +255,7 @@ describe('failures', () => {
   });
 
   it('dead-letters a permanent failure on the first attempt, without leaking row data', async () => {
+    await api.startWorker();
     // A project that does not exist violates a foreign key, which no retry can fix.
     const batchId = await api.queue.add({
       projectId: randomUUID() as ProjectId,
@@ -272,28 +273,22 @@ describe('failures', () => {
   });
 
   it('finishes the running batch before shutting down', async () => {
-    const other = await Harness.start();
-    try {
-      const { client, id } = await other.createProject();
-      const worker = await other.startWorker();
-      const repository = worker.get(IngestRepository);
-      const save = repository.save.bind(repository);
-      const started = new Promise<void>((resolve) => {
-        vi.spyOn(repository, 'save').mockImplementation(async (projectId, b) => {
-          resolve();
-          await sleep(200);
-          await save(projectId, b);
-        });
+    const worker = await api.startWorker();
+    const repository = worker.get(IngestRepository);
+    const save = repository.save.bind(repository);
+    const started = new Promise<void>((resolve) => {
+      vi.spyOn(repository, 'save').mockImplementation(async (projectId, b) => {
+        resolve();
+        await sleep(200);
+        await save(projectId, b);
       });
+    });
 
-      const traceId = randomUUID();
-      await client.post('/v1/ingest', { spans: [span(traceId, 'a')] }).expect(202);
-      await started;
-      await worker.close();
-      expect(await storedSpans(other, id, traceId)).toHaveLength(1);
-    } finally {
-      await other.stop();
-    }
+    const traceId = randomUUID();
+    await project.client.post('/v1/ingest', { spans: [span(traceId, 'a')] }).expect(202);
+    await started;
+    await worker.close();
+    expect(await storedSpans(api, project.id, traceId)).toHaveLength(1);
   });
 
   it('answers 503 when Redis is unreachable', async () => {
@@ -302,6 +297,9 @@ describe('failures', () => {
       const { client } = await broken.createProject();
       const res = await client.post('/v1/ingest', { spans: [span('t', 'a')] }).expect(503);
       expect(res.body).toMatchObject({ error: { code: 'ingest_unavailable' } });
+      await broken.admin.get('/v1/admin/dead-letters').expect(503);
+      // Queries only need Postgres.
+      await client.get('/v1/traces').expect(200);
     } finally {
       await broken.stop();
     }
