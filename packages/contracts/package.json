@@ -1,0 +1,22 @@
+{
+  "name": "@llm-trace/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zod schemas and types of the query API, shared by the API and the dashboard.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@llm-trace/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

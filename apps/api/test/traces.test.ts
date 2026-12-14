@@ -1,6 +1,5 @@
+import { type Page, type TraceDetail, type TraceSummary } from '@llm-trace/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Page } from '../src/common/pagination.js';
-import { type TraceDetail, type TraceSummary } from '../src/traces/traces.schemas.js';
 import { type ApiClient, Harness, type TestProject } from './harness.js';
 
 let api: Harness;

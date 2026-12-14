@@ -1,7 +1,7 @@
 import { type AddressInfo, type Server } from 'node:net';
+import { type TraceDetail } from '@llm-trace/contracts';
 import { type TraceError, Tracer } from '@llm-trace/sdk';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { type TraceDetail } from '../src/traces/traces.schemas.js';
 import { Harness, type TestProject } from './harness.js';
 
 let api: Harness;

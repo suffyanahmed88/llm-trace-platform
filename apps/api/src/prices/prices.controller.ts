@@ -1,16 +1,9 @@
+import { type Page, type PageQuery, pageQuerySchema, pageSchema } from '@llm-trace/contracts';
 import { Body, Controller, Get, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Admin } from '../auth/access.js';
 import { ApiError, errorResponseSchema } from '../common/errors.js';
-import {
-  creationPosition,
-  type Page,
-  type PageQuery,
-  pageQuerySchema,
-  pageSchema,
-  toPage,
-  uuidCursor,
-} from '../common/pagination.js';
+import { creationPosition, toPage, uuidCursor } from '../common/pagination.js';
 import { PricesRepository } from './prices.repository.js';
 import { type CreatePrice, createPriceSchema, type Price, priceSchema } from './prices.schemas.js';
 

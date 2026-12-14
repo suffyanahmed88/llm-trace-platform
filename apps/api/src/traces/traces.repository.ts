@@ -1,14 +1,14 @@
-import { Injectable } from '@nestjs/common';
-import { type ProjectId } from '../auth/principal.js';
-import { type Position } from '../common/pagination.js';
-import { Database } from '../database/database.js';
 import {
   type SpanDetail,
   type SpanSummary,
   type TraceDetail,
   type TraceListQuery,
   type TraceSummary,
-} from './traces.schemas.js';
+} from '@llm-trace/contracts';
+import { Injectable } from '@nestjs/common';
+import { type ProjectId } from '../auth/principal.js';
+import { type Position } from '../common/pagination.js';
+import { Database } from '../database/database.js';
 
 /** Token sums are cast because pg returns bigint as a string; a double is exact up to 2^53. */
 const TRACE_COLUMNS = `

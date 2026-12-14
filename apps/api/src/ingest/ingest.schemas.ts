@@ -1,14 +1,15 @@
+import {
+  clientId,
+  isStorableText,
+  text,
+  timestampInput,
+  UNSTORABLE_TEXT,
+} from '@llm-trace/contracts';
 import { z } from 'zod';
-import { isStorableText, text, timestampInput, UNSTORABLE_TEXT } from '../common/validation.js';
 
 export const MAX_BATCH_ITEMS = 500;
 const MAX_JSON_DEPTH = 64;
 const MAX_INT = 2 ** 31 - 1;
-
-/** Accepts UUIDs, OpenTelemetry hex IDs, ULIDs and similar. */
-export const clientId = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, hyphens or underscores');
 
 /** Explains why a JSON value cannot be stored as jsonb. Iterative, so deep input is harmless. */
 export function jsonProblem(root: unknown): string | undefined {

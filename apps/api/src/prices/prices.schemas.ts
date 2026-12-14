@@ -1,5 +1,5 @@
+import { text, timestampInput, timestampOutput } from '@llm-trace/contracts';
 import { z } from 'zod';
-import { text, timestampInput, timestampOutput } from '../common/validation.js';
 
 /** Money is exchanged as decimal strings and calculated in Postgres, never as floating point. */
 const usdPerMillion = z

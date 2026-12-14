@@ -1,7 +1,7 @@
+import { type Project } from '@llm-trace/contracts';
 import { Injectable } from '@nestjs/common';
 import { type Position } from '../common/pagination.js';
 import { Database } from '../database/database.js';
-import { type Project } from './projects.schemas.js';
 
 const COLUMNS = 'id, name, created_at AS "createdAt"';
 

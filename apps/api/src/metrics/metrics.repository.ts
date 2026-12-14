@@ -1,7 +1,7 @@
+import { type LlmMetricsQuery, type LlmStats } from '@llm-trace/contracts';
 import { Injectable } from '@nestjs/common';
 import { type ProjectId } from '../auth/principal.js';
 import { Database } from '../database/database.js';
-import { type LlmMetricsQuery, type LlmStats } from './metrics.schemas.js';
 
 /** `bucketStart` is null on the rows that cover the whole range. */
 export type LlmStatsRow = LlmStats & { bucketStart: string | null };

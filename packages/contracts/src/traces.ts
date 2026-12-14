@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { pageQueryShape } from '../common/pagination.js';
-import { text, timestampInput, timestampOutput } from '../common/validation.js';
-import { clientId } from '../ingest/ingest.schemas.js';
+import { pageQueryShape } from './pagination.js';
+import { clientId, text, timestampInput, timestampOutput } from './values.js';
 
 export const traceListQuerySchema = z.strictObject({
   ...pageQueryShape,

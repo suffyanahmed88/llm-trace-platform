@@ -1,14 +1,7 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { type z } from 'zod';
-import { ProjectScoped } from '../auth/access.js';
-import { CurrentProject, type ProjectId } from '../auth/principal.js';
-import { errorResponseSchema, notFound } from '../common/errors.js';
-import { decodeCursor, type Page, pageSchema, toPage } from '../common/pagination.js';
-import { clientId } from '../ingest/ingest.schemas.js';
-import { buildSpanTree } from './span-tree.js';
-import { TracesRepository } from './traces.repository.js';
 import {
+  clientId,
+  type Page,
+  pageSchema,
   type SpanDetail,
   spanDetailSchema,
   spanParamsSchema,
@@ -19,7 +12,16 @@ import {
   traceParamsSchema,
   type TraceSummary,
   traceSummarySchema,
-} from './traces.schemas.js';
+} from '@llm-trace/contracts';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { type z } from 'zod';
+import { ProjectScoped } from '../auth/access.js';
+import { CurrentProject, type ProjectId } from '../auth/principal.js';
+import { errorResponseSchema, notFound } from '../common/errors.js';
+import { decodeCursor, toPage } from '../common/pagination.js';
+import { buildSpanTree } from './span-tree.js';
+import { TracesRepository } from './traces.repository.js';
 
 const MAX_SPANS_IN_DETAIL = 1_000;
 

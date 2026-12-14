@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { text, timestampInput, timestampOutput } from '../common/validation.js';
-import { usageShape } from '../traces/traces.schemas.js';
+import { usageShape } from './traces.js';
+import { text, timestampInput, timestampOutput } from './values.js';
 
 const BUCKET_MS = { minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
 const MAX_BUCKETS = 1_000;

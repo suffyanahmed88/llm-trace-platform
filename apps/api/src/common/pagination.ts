@@ -1,7 +1,7 @@
+import { type Page, timestampInput } from '@llm-trace/contracts';
 import { HttpStatus } from '@nestjs/common';
 import { z } from 'zod';
 import { ApiError } from './errors.js';
-import { timestampInput } from './validation.js';
 
 /** The position of one row in a list ordered by (time DESC, id DESC). */
 export interface Position {
@@ -25,22 +25,6 @@ export function decodeCursor(cursor: string, idSchema: z.ZodType<string>): Posit
   } catch {
     throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_cursor', 'The cursor is not valid');
   }
-}
-
-export const pageQueryShape = {
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  cursor: z.string().min(1).max(512).optional(),
-};
-
-export const pageQuerySchema = z.strictObject(pageQueryShape);
-export type PageQuery = z.infer<typeof pageQuerySchema>;
-
-export const pageSchema = <Item extends z.ZodType>(item: Item) =>
-  z.object({ data: z.array(item), nextCursor: z.string().nullable() });
-
-export interface Page<Item> {
-  data: Item[];
-  nextCursor: string | null;
 }
 
 /** Builds a page from a query that fetched `limit + 1` rows; the extra row means there is more. */

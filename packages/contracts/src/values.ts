@@ -23,3 +23,8 @@ export const timestampInput = z.iso
   .transform((value) => new Date(value).toISOString());
 
 export const timestampOutput = z.iso.datetime();
+
+/** IDs of traces and spans. Accepts UUIDs, OpenTelemetry hex IDs, ULIDs and similar. */
+export const clientId = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be 1-64 letters, digits, hyphens or underscores');

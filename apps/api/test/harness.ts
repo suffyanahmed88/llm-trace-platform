@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { type Project } from '@llm-trace/contracts';
 import { type INestApplicationContext } from '@nestjs/common';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
@@ -7,7 +8,7 @@ import { type ProjectId } from '../src/auth/principal.js';
 import { type ApiConfig, type WorkerConfig } from '../src/config/config.js';
 import { Database } from '../src/database/database.js';
 import { IngestQueue } from '../src/ingest/ingest.queue.js';
-import { type CreatedApiKey, type Project } from '../src/projects/projects.schemas.js';
+import { type CreatedApiKey } from '../src/projects/projects.schemas.js';
 import { startWorker } from '../src/worker.module.js';
 import { ADMIN_TOKEN, testConfig } from './env.js';
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { type LlmMetrics } from '@llm-trace/contracts';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { type LlmMetrics } from '../src/metrics/metrics.schemas.js';
 import { type ApiClient, Harness } from './harness.js';
 
 let api: Harness;

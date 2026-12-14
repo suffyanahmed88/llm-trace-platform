@@ -1,15 +1,15 @@
+import {
+  type LlmMetrics,
+  type LlmMetricsQuery,
+  llmMetricsQuerySchema,
+  llmMetricsSchema,
+} from '@llm-trace/contracts';
 import { Controller, Get, HttpStatus, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ProjectScoped } from '../auth/access.js';
 import { CurrentProject, type ProjectId } from '../auth/principal.js';
 import { ApiError } from '../common/errors.js';
 import { MetricsRepository } from './metrics.repository.js';
-import {
-  type LlmMetrics,
-  type LlmMetricsQuery,
-  llmMetricsQuerySchema,
-  llmMetricsSchema,
-} from './metrics.schemas.js';
 
 /** Clients choose model names, so the number of models in a response has to be bounded too. */
 const MAX_ROWS = 10_000;
