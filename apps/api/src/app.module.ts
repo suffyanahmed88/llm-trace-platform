@@ -22,6 +22,8 @@ import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectsRepository } from './projects/projects.repository.js';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
 import { RateLimiter } from './rate-limit/rate-limiter.js';
+import { TracesController } from './traces/traces.controller.js';
+import { TracesRepository } from './traces/traces.repository.js';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -37,6 +39,7 @@ export class AppModule implements NestModule {
         PricesController,
         DeadLettersController,
         IngestController,
+        TracesController,
       ],
       providers: [
         { provide: API_CONFIG, useValue: config },
@@ -44,6 +47,7 @@ export class AppModule implements NestModule {
         ProjectsRepository,
         PricesRepository,
         IngestQueue,
+        TracesRepository,
         RateLimiter,
         // Order matters: the rate limit applies to the principal that AuthGuard established.
         { provide: APP_GUARD, useClass: AuthGuard },
