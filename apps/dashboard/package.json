@@ -8,7 +8,8 @@
     "dev": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next dev -p 4101",
     "build": "next build",
     "start": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next start -p 4101",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typegen": "next typegen",
+    "typecheck": "npm run typegen && tsc --noEmit",
     "test:unit": "vitest run",
     "test:e2e": "node --env-file-if-exists=../../.env ../../node_modules/@playwright/test/cli.js test"
   },
