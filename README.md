@@ -38,13 +38,11 @@ Generate an operator token and paste it into `.env` as `ADMIN_TOKEN`. The API do
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Build, create the tables, and add sample prices. The prices are invented values for fictional models; edit
-`apps/api/sample-prices.json` or use the admin API to enter the prices you actually pay.
+Build and create the tables:
 
 ```sh
 npm run build
 npm run db:migrate -w apps/api
-npm run db:seed-sample-prices -w apps/api
 ```
 
 Start the two processes in separate terminals:
@@ -56,6 +54,9 @@ npm run start:worker -w apps/api
 
 API documentation generated from the validation schemas is at <http://localhost:4100/docs>. Stop the containers with
 `npm run infra:down`.
+
+With both running, `npm run demo` fills a new project with invented traces and prints its API key. It also adds
+invented prices for the fictional models `demo-large` and `demo-small`.
 
 ### Send a trace
 

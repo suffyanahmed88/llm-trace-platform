@@ -9,10 +9,12 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "examples/*"
   ],
   "scripts": {
     "setup": "node scripts/create-env.js",
+    "demo": "npm run build -w packages/sdk && npm start -w examples/demo-data",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "lint": "eslint . --max-warnings 0 && prettier --check .",

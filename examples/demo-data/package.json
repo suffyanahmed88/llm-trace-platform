@@ -1,0 +1,15 @@
+{
+  "name": "@llm-trace/demo-data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sends a week of invented traces through the SDK.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@llm-trace/sdk": "*"
+  }
+}

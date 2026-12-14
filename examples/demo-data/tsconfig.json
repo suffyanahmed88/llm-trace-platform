@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    // Node.js runs these files directly, so imports name the real file.
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src"]
+}
