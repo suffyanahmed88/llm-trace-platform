@@ -153,3 +153,7 @@ Not built yet, in the planned order:
 3. **Dashboard** in Next.js for traces, metrics and evaluation runs.
 4. **Operations:** Docker images, a metrics endpoint, retention, a runbook and a load test.
 5. **Further metrics**, such as breakdowns by environment, user and span type.
+
+## License
+
+[MIT](LICENSE)
