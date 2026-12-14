@@ -2,12 +2,13 @@
 
 Applications send traces to an HTTP API. A trace is a tree of spans: LLM calls, tool calls, retrievals and
 generic steps. The API validates and queues each batch, a worker stores it and calculates its cost, and the API
-answers queries from Postgres.
+answers queries from Postgres. The SDK is the usual way to send traces, the dashboard the usual way to read them.
 
 ```mermaid
 flowchart LR
-  app[Client application] -- "POST /v1/ingest" --> api
-  user[API user] -- "GET /v1/traces, /v1/metrics" --> api
+  app[Application with SDK] -- "POST /v1/ingest" --> api
+  browser[Browser] -- "encrypted session cookie" --> dashboard[Dashboard server]
+  dashboard -- "GET /v1/traces, /v1/metrics" --> api
   ops[Operator] -- "/v1/admin/*" --> api
 
   subgraph api [API process]
@@ -22,7 +23,16 @@ flowchart LR
   validate -- "queries" --> db
 ```
 
-The API and the worker are two processes built from one codebase, so each can be scaled and restarted alone.
+The API and the worker are two processes built from one codebase, so each can be scaled and restarted alone. The
+dashboard is a third process that uses only the public API and has no access to Postgres or Redis.
+
+| Workspace            | Contents                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `packages/sdk`       | Client library without runtime dependencies                                                 |
+| `packages/contracts` | Zod schemas of the query API. The API validates with them, the dashboard imports only types |
+| `apps/api`           | API and worker                                                                              |
+| `apps/dashboard`     | Next.js dashboard                                                                           |
+| `examples/demo-data` | Sends invented traces through the SDK                                                       |
 
 ## Data model
 
@@ -91,6 +101,37 @@ how the last two entries were found to be missing: without them, Postgres scanne
 Delivery is at least once, so storing a batch has to be safe to repeat and independent of order.
 [ADR 1](adr/0001-queued-convergent-ingest.md) explains how that works.
 
+## SDK
+
+The SDK must never harm the application it observes, so every failure ends in a report instead of an exception.
+Recording a span only adds it to a buffer; a single background loop sends batches.
+
+- It gives each item a `version` and sends the complete item again when it changes. The server keeps the highest
+  version, so a retried or reordered batch cannot bring back an old state.
+- While an item waits, a newer version replaces it. A short span is therefore usually sent once, already finished.
+- The buffer has a limit on items and on bytes. When it is full, new items are dropped and counted. Losing traces is
+  better than using up the application's memory while the API is down.
+- If the API rejects a batch as invalid, the SDK halves it until the invalid item is alone, and drops only that item.
+
+## Dashboard
+
+Pages are React Server Components. The dashboard server calls the API and sends finished HTML; apart from the
+framework itself, the browser only receives code for the sign-in form, the navigation and the charts. Filters, the selected span and the page cursor are
+part of the URL, so a view can be shared and the back button works.
+
+**The API key stays on the server.** Signing in checks the key against `GET /v1/project` and stores it in a cookie,
+encrypted with AES-256-GCM under `SESSION_SECRET`. The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, and expires
+after 12 hours, which is also part of the encrypted content. There is no session store: the cookie is the session. A
+key that is revoked stops working on the next page, because every page asks the API. The end-to-end tests search
+everything the browser receives for the key.
+
+**Payloads are untrusted.** Traces contain whatever users typed into the traced application. React escapes them, and a
+content security policy with a fresh nonce for each response blocks any script that does not belong to the page.
+
+**One metrics request serves the whole metrics page.** The API returns totals and time buckets per model, and the
+dashboard adds up what can be added: cost, tokens and errors. Percentiles cannot be combined that way, so latency is
+shown for each model separately and never as one number for all models.
+
 ## Cost
 
 A cost is `input_tokens × input price + output_tokens × output price`, calculated in Postgres with `numeric`. It uses
@@ -102,14 +143,14 @@ report how many spans they leave out (`unpricedSpans`), so a partial total is vi
 
 ## Authentication and tenant isolation
 
-Every route requires a project API key unless it is marked `@Public()` (health checks) or `@Admin()`. A test
+Every API route requires a project API key unless it is marked `@Public()` (health checks) or `@Admin()`. A test
 enumerates all documented routes and checks this. [ADR 2](adr/0002-credentials-and-tenant-isolation.md) covers the
 credentials and the isolation rules.
 
 ## Limits
 
 Every queue, pool, page and payload has an upper bound. Names in capitals are environment variables; `.env.example`
-lists them all.
+lists them all. Names in camel case are options of the SDK.
 
 | Resource                           | Default                                                     | Where                                          |
 | ---------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
@@ -127,12 +168,30 @@ lists them all.
 | Page size                          | 100 (50 by default)                                         | fixed                                          |
 | Spans in one trace response        | 1,000, without payloads                                     | fixed                                          |
 | Metrics                            | 1,000 buckets and 10,000 rows                               | fixed                                          |
+| SDK buffer                         | 5,000 items and 16 MiB, then new items are dropped          | `maxBufferedItems`, `maxBufferedBytes`         |
+| SDK attempts per batch             | 8, with exponential backoff and jitter                      | `maxAttempts`                                  |
+| Dashboard request to the API       | 20 s                                                        | fixed                                          |
+| Dashboard session                  | 12 hours                                                    | fixed                                          |
+| Payload shown in the dashboard     | first 20,000 characters                                     | fixed                                          |
 
 Stored traces have no retention limit yet; see the limitations in the README.
 
 Batch count and payload size together can exceed the memory of a small Redis. Redis must therefore run with
 `maxmemory-policy noeviction`, as in `docker-compose.yml`: it then refuses new batches, and clients get a `503`,
 instead of silently dropping accepted ones.
+
+## Processes and health
+
+| Process   | Port | Liveness       | Readiness                         |
+| --------- | ---- | -------------- | --------------------------------- |
+| API       | 4100 | `/health/live` | `/health/ready`: Postgres, Redis  |
+| Worker    | 4110 | `/health/live` | `/health/ready`: Postgres, Redis  |
+| Dashboard | 4101 | `/health`      | same; pages report an API failure |
+
+`docker-compose.yml` runs all of them for local use. The images are built in stages, contain only production
+dependencies, and run as an unprivileged user on a read-only file system. A one-off container applies the migrations
+before the API and the worker start. On `SIGTERM` the API finishes open requests and the worker finishes its current
+batches before they exit.
 
 ## Trade-offs
 
@@ -144,6 +203,11 @@ instead of silently dropping accepted ones.
   rollups or a different store.
 - **SQL instead of an ORM.** The important logic is in the upserts and aggregates, which are clearer as SQL. The
   price is that row types are declared by hand and checked by integration tests rather than by the compiler.
+- **A project key instead of user accounts in the dashboard.** The API already knows how to authenticate and scope a
+  key, so the dashboard adds no second permission system. The price is that there is no individual user to audit or to
+  lock out; see the limitations in the README.
+- **Hand-written SVG charts instead of a chart library.** The two chart forms that are needed fit in one component,
+  which keeps the browser code small and makes keyboard use possible. More chart types would change that decision.
 - **Pagination follows the start time.** New traces never shift a page. A trace whose own start time is corrected
   between two page requests, for example when its placeholder is replaced, can still move.
 

@@ -32,7 +32,8 @@ request.
 
 - _Row-level security_ would add a check inside the database. It needs a per-transaction setting and a second
   database role, and with few queries it was not worth that yet. It is the next step if the number of queries grows.
-- _User accounts with roles for administration_ belong with the dashboard, where people sign in.
+- _User accounts with roles_ would identify people. Until the platform needs that, the dashboard signs in with a
+  project API key, and administration has no user interface.
 
 ## Consequences
 

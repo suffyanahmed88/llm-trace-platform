@@ -1,18 +1,26 @@
 # LLM Trace Platform
 
-A backend for tracing LLM applications. Applications send traces (trees of LLM, tool, retrieval and generic spans)
-to an HTTP API. The service stores them asynchronously, calculates token costs, and answers queries about individual
-traces and about cost, latency and errors over time.
+Tracing for LLM applications. A TypeScript SDK records traces: trees of LLM, tool, retrieval and generic spans. The
+service stores them asynchronously and calculates token costs. A dashboard shows individual traces, and cost, latency
+and errors over time.
 
-**Status:** the API and its worker exist today. The client SDK, evaluations and the dashboard are on the
+**Status:** the SDK, the API with its worker, and the dashboard work today. Evaluations are next on the
 [roadmap](#roadmap) and are not built yet.
+
+![Metrics page with cost, tokens, latency and error rate of a demo project](docs/images/metrics.png)
+
+![Trace page with the span timeline and the input and output of the selected span](docs/images/trace.png)
+
+_Screenshots of the running dashboard. All data in them is invented and comes from `npm run demo`._
 
 ## What it does
 
-- **Ingest** batches of traces and spans through a Redis queue, with retries and dead letters. Sending a batch twice,
-  or spans before their trace, gives the same result as perfect delivery.
+- **Record** traces with the [SDK](packages/sdk/README.md). It sends batches in the background, retries, limits its
+  memory, can redact payloads, and never throws into the application.
+- **Ingest** batches through a Redis queue, with retries and dead letters. Sending a batch twice, or spans before their
+  trace, gives the same result as perfect delivery.
 - **Calculate costs** from a versioned price table. An unknown model has an unknown cost (`null`), not a zero cost.
-- **Query** traces with filters and keyset pagination, a trace as a span tree, and single spans with their payloads.
+- **Explore** traces in the dashboard or through the API: filters, keyset pagination, and a trace as a span tree.
 - **Aggregate** cost, tokens, p50/p95 latency and error rate by model and time bucket.
 - **Isolate projects.** Each project has its own hashed, revocable API keys, and every query is scoped by the key.
 
@@ -20,47 +28,48 @@ traces and about cost, latency and errors over time.
 decision records go deeper: [how ingest stays correct](docs/adr/0001-queued-convergent-ingest.md) and
 [credentials and isolation](docs/adr/0002-credentials-and-tenant-isolation.md).
 
-**Stack:** TypeScript, NestJS, PostgreSQL 17, Redis 8 with BullMQ, Zod, Vitest, GitHub Actions.
+**Stack:** TypeScript, NestJS, Next.js, PostgreSQL 17, Redis 8 with BullMQ, Zod, Vitest, Playwright, Docker, GitHub
+Actions.
 
 ## Run it locally
 
-You need Node.js 24 and Docker. The commands are for a POSIX shell such as Git Bash, and use ports 4100, 55432 and 56379.
+You need Node.js 24 and Docker. The commands are for a POSIX shell such as Git Bash, and use ports 4100, 4101, 55432
+and 56379.
 
 ```sh
 npm ci
-npm run infra:up          # Postgres and Redis in Docker
-cp .env.example .env
+npm run setup      # creates .env with two generated secrets
+npm run stack:up   # builds and starts everything in Docker, and waits until it is healthy
+npm run demo       # sends invented traces and prints an API key
 ```
 
-Generate an operator token and paste it into `.env` as `ADMIN_TOKEN`. The API does not start without it.
+Open <http://localhost:4101> and sign in with the printed key. The API documentation, generated from the validation
+schemas, is at <http://localhost:4100/docs>. `npm run stack:down` stops the containers and keeps the data.
+
+### Without Docker for the application
+
+Only Postgres and Redis run in Docker, the rest in Node.js. Use this to work on the code.
 
 ```sh
-node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
-```
-
-Build and create the tables:
-
-```sh
+npm ci
+npm run setup
+npm run infra:up
 npm run build
 npm run db:migrate -w apps/api
 ```
 
-Start the two processes in separate terminals:
+Start the three processes in separate terminals. The API also needs port 4100 and the worker port 4110.
 
 ```sh
-npm start -w apps/api             # API on http://localhost:4100
+npm start -w apps/api             # http://localhost:4100
 npm run start:worker -w apps/api
+npm start -w apps/dashboard       # http://localhost:4101, or "npm run dev" for live reload
 ```
 
-API documentation generated from the validation schemas is at <http://localhost:4100/docs>. Stop the containers with
-`npm run infra:down`.
+### Use the API directly
 
-With both running, `npm run demo` fills a new project with invented traces and prints its API key. It also adds
-invented prices for the fictional models `demo-large` and `demo-small`.
-
-### Send a trace
-
-Create a project and an API key, using the values printed by each command:
+`npm run demo` creates a project for you. To do it yourself, create a project and an API key, using the values
+printed by each command:
 
 ```sh
 export ADMIN_TOKEN=...   # the value from .env
@@ -98,6 +107,7 @@ curl -s 'localhost:4100/v1/metrics/llm?from=2026-06-01T00:00:00Z&to=2026-06-02T0
 | Endpoint                                | Credential | Purpose                                                                  |
 | --------------------------------------- | ---------- | ------------------------------------------------------------------------ |
 | `POST /v1/ingest`                       | API key    | Queue a batch of traces and spans                                        |
+| `GET /v1/project`                       | API key    | The project that the key belongs to                                      |
 | `GET /v1/traces`                        | API key    | List traces; filter by time, status, model, environment, user or session |
 | `GET /v1/traces/:traceId`               | API key    | One trace with its span tree                                             |
 | `GET /v1/traces/:traceId/spans/:spanId` | API key    | One span with input, output and metadata                                 |
@@ -106,6 +116,8 @@ curl -s 'localhost:4100/v1/metrics/llm?from=2026-06-01T00:00:00Z&to=2026-06-02T0
 | `/v1/admin/model-prices`                | operator   | Add and list price versions                                              |
 | `/v1/admin/dead-letters`                | operator   | List, retry and delete batches that could not be stored                  |
 | `GET /health/live`, `/health/ready`     | none       | Liveness, and readiness of Postgres and Redis                            |
+
+The worker serves the same two health checks on port 4110.
 
 Every error has the same shape: `{ "error": { "code", "message", "requestId", "details"? } }`. The request ID is also
 in the `x-request-id` header, in the API logs, and in the worker logs of a batch that failed.
@@ -118,17 +130,20 @@ npm run typecheck
 npm run test:unit
 npm run test:integration   # needs npm run infra:up
 npm run build
+npm run test:e2e           # needs npm run stack:up and a browser: npx playwright install chromium
 ```
 
-Integration tests run the real API and worker against real Postgres and Redis. They create and use a separate
-`llmtrace_test` database. CI runs the same commands, starting from an empty database.
+Integration tests run the real API and worker against real Postgres and Redis, in a separate `llmtrace_test` database.
+End-to-end tests drive the dashboard in a browser against the whole stack, in a light desktop and a dark mobile
+layout, and check each page with axe. CI runs all of these commands.
 
 ```
-apps/api/
-  migrations/     numbered SQL migrations
-  src/            auth, ingest, traces, metrics, prices, projects, plus main.ts and worker.ts
-  test/           integration tests
-docs/             architecture and decision records
+packages/sdk/         client library
+packages/contracts/   Zod schemas of the query API, shared by the API and the dashboard
+apps/api/             API and worker: SQL migrations, source, integration tests
+apps/dashboard/       Next.js dashboard and end-to-end tests
+examples/demo-data/   script that sends invented traces through the SDK
+docs/                 architecture and decision records
 ```
 
 ## Known limitations
@@ -137,23 +152,29 @@ docs/             architecture and decision records
 - Costs cover input and output tokens only. Cached, batch or reasoning token prices are not modelled, and a price
   applies to an exact model name.
 - Adding a price does not update the cost of spans that are already stored.
-- Payloads are stored as they are sent. There is no redaction of personal data.
-- The operator token is shared: there are no user accounts, roles or audit log.
-- The rate limiter allows requests when Redis is unavailable. Failed logins are not limited by IP address.
-- The worker has no health endpoint, and nothing alerts on dead letters.
+- The server stores payloads as they arrive. Personal data has to be redacted in the application, for which the SDK
+  has a hook.
+- The SDK does not pass context between functions automatically, does not instrument LLM client libraries, and is not
+  published to npm.
+- There are no user accounts or roles, and no audit log. The dashboard is opened with a project API key, so everyone
+  who has the key sees the whole project. Projects, keys and prices are managed only through the admin API, with a
+  shared operator token.
+- The rate limiter allows requests when Redis is unavailable. Failed logins, in the API and in the dashboard, are not
+  limited by IP address; a public deployment should do that at its proxy, which also has to provide HTTPS.
+- The dashboard shows times in UTC and does not refresh by itself.
+- Nothing alerts on dead letters or failed health checks, and there is no metrics endpoint for the service itself.
 - A status or model filter that matches few traces has to walk through the project's other traces in the range.
+- `docker-compose.yml` is for local use: development mode, published database passwords and no TLS.
 - No load test has been run, so this README makes no statement about throughput.
 
 ## Roadmap
 
 Not built yet, in the planned order:
 
-1. **TypeScript SDK** that batches, retries and assigns versions.
-2. **Evaluations:** datasets, deterministic scorers, an LLM judge behind a provider interface, and comparison of runs
-   to catch regressions.
-3. **Dashboard** in Next.js for traces, metrics and evaluation runs.
-4. **Operations:** Docker images, a metrics endpoint, retention, a runbook and a load test.
-5. **Further metrics**, such as breakdowns by environment, user and span type.
+1. **Evaluations:** datasets, deterministic scorers, an LLM judge behind a provider interface, and comparison of runs
+   to catch regressions, with their own dashboard pages.
+2. **Operations:** a metrics endpoint, retention, a runbook, a load test and a threat model.
+3. **Further metrics**, such as breakdowns by environment, user and span type.
 
 ## License
 
