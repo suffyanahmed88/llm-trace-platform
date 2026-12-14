@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: { conditions: ['@llm-trace/source'] },
+  ssr: { resolve: { conditions: ['@llm-trace/source'] } },
   test: {
     maxWorkers: 4,
     projects: [

@@ -6,6 +6,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
+    // Workspace packages resolve to their source, so checks and tests do not need a build first.
+    "customConditions": ["@llm-trace/source"],
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
