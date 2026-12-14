@@ -132,6 +132,18 @@ content security policy with a fresh nonce for each response blocks any script t
 dashboard adds up what can be added: cost, tokens and errors. Percentiles cannot be combined that way, so latency is
 shown for each model separately and never as one number for all models.
 
+## Datasets
+
+A dataset is a named list of items with an input and, optionally, an expected output. Publishing the complete list
+creates a numbered version, and a database trigger rejects every later change to it. An evaluation refers to a version,
+so it stays clear what it measured.
+
+- Publishing the same content again returns the existing version. A CI job can therefore send its dataset file on every
+  run, and repeating a request whose answer got lost is safe. A hash of the items, in order, decides what is the same.
+- Each version stores all of its items, including unchanged ones. That costs space, but a version can be read without
+  its history. With at most 1,000 items of 64 KiB the simpler model is worth it.
+- An item can be copied from a recorded span. It keeps a reference to the span but does not depend on it.
+
 ## Cost
 
 A cost is `input_tokens × input price + output_tokens × output price`, calculated in Postgres with `numeric`. It uses
@@ -167,6 +179,7 @@ lists them all. Names in camel case are options of the SDK.
 | Redis commands on the request path | 3 s                                                         | fixed                                          |
 | Page size                          | 100 (50 by default)                                         | fixed                                          |
 | Spans in one trace response        | 1,000, without payloads                                     | fixed                                          |
+| Dataset version                    | 1,000 items, and 64 KiB for each item                       | fixed                                          |
 | Metrics                            | 1,000 buckets and 10,000 rows                               | fixed                                          |
 | SDK buffer                         | 5,000 items and 16 MiB, then new items are dropped          | `maxBufferedItems`, `maxBufferedBytes`         |
 | SDK attempts per batch             | 8, with exponential backoff and jitter                      | `maxAttempts`                                  |

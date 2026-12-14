@@ -1,39 +1,8 @@
-import {
-  clientId,
-  isStorableText,
-  text,
-  timestampInput,
-  UNSTORABLE_TEXT,
-} from '@llm-trace/contracts';
+import { clientId, jsonValue, metadata, text, timestampInput } from '@llm-trace/contracts';
 import { z } from 'zod';
 
 export const MAX_BATCH_ITEMS = 500;
-const MAX_JSON_DEPTH = 64;
 const MAX_INT = 2 ** 31 - 1;
-
-/** Explains why a JSON value cannot be stored as jsonb. Iterative, so deep input is harmless. */
-export function jsonProblem(root: unknown): string | undefined {
-  const pending: [value: unknown, depth: number][] = [[root, 1]];
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const [value, depth] = next;
-    if (typeof value === 'string' && !isStorableText(value)) return UNSTORABLE_TEXT;
-    if (typeof value !== 'object' || value === null) continue;
-    if (depth > MAX_JSON_DEPTH) return `must not be nested more than ${MAX_JSON_DEPTH} levels deep`;
-    for (const [key, child] of Object.entries(value)) {
-      if (!isStorableText(key)) return UNSTORABLE_TEXT;
-      pending.push([child, depth + 1]);
-    }
-  }
-  return undefined;
-}
-
-const checkJson = (value: unknown, ctx: z.RefinementCtx): void => {
-  const message = jsonProblem(value);
-  if (message !== undefined) ctx.addIssue({ code: 'custom', message });
-};
-
-const jsonValue = z.unknown().superRefine(checkJson);
-const metadata = z.record(z.string(), z.unknown()).superRefine(checkJson);
 
 const version = z
   .int()

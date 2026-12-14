@@ -39,6 +39,18 @@ export function toPage<Item>(
   return { data, nextCursor: hasMore ? encodeCursor(positionOf(last)) : null };
 }
 
+/** The same for a list ordered by a number. */
+export function toNumberPage<Item>(
+  rows: Item[],
+  limit: number,
+  numberOf: (item: Item) => number,
+): Page<Item> {
+  const data = rows.slice(0, limit);
+  const last = data.at(-1);
+  const hasMore = rows.length > limit && last !== undefined;
+  return { data, nextCursor: hasMore ? String(numberOf(last)) : null };
+}
+
 /** For the admin lists, which are ordered by creation time and have UUID keys. */
 export const creationPosition = (row: { createdAt: string; id: string }): Position => ({
   at: row.createdAt,

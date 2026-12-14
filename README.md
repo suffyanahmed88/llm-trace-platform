@@ -104,18 +104,21 @@ curl -s 'localhost:4100/v1/metrics/llm?from=2026-06-01T00:00:00Z&to=2026-06-02T0
 
 ## API
 
-| Endpoint                                | Credential | Purpose                                                                  |
-| --------------------------------------- | ---------- | ------------------------------------------------------------------------ |
-| `POST /v1/ingest`                       | API key    | Queue a batch of traces and spans                                        |
-| `GET /v1/project`                       | API key    | The project that the key belongs to                                      |
-| `GET /v1/traces`                        | API key    | List traces; filter by time, status, model, environment, user or session |
-| `GET /v1/traces/:traceId`               | API key    | One trace with its span tree                                             |
-| `GET /v1/traces/:traceId/spans/:spanId` | API key    | One span with input, output and metadata                                 |
-| `GET /v1/metrics/llm`                   | API key    | Cost, tokens, latency and error rate by model and time bucket            |
-| `/v1/admin/projects`, `.../api-keys`    | operator   | Create and list projects; create, list and revoke keys                   |
-| `/v1/admin/model-prices`                | operator   | Add and list price versions                                              |
-| `/v1/admin/dead-letters`                | operator   | List, retry and delete batches that could not be stored                  |
-| `GET /health/live`, `/health/ready`     | none       | Liveness, and readiness of Postgres and Redis                            |
+| Endpoint                                | Credential | Purpose                                                                     |
+| --------------------------------------- | ---------- | --------------------------------------------------------------------------- |
+| `POST /v1/ingest`                       | API key    | Queue a batch of traces and spans                                           |
+| `GET /v1/project`                       | API key    | The project that the key belongs to                                         |
+| `GET /v1/traces`                        | API key    | List traces; filter by time, status, model, environment, user or session    |
+| `GET /v1/traces/:traceId`               | API key    | One trace with its span tree                                                |
+| `GET /v1/traces/:traceId/spans/:spanId` | API key    | One span with input, output and metadata                                    |
+| `GET /v1/metrics/llm`                   | API key    | Cost, tokens, latency and error rate by model and time bucket               |
+| `GET /v1/datasets`, `.../:datasetId`    | API key    | List datasets, get one                                                      |
+| `/v1/datasets/:datasetId/versions`      | API key    | Publish and list versions; `.../:version` and `.../:version/items` read one |
+| `POST .../:datasetId/items/from-span`   | API key    | Publish a version with one more item, taken from a span                     |
+| `/v1/admin/projects`, `.../api-keys`    | operator   | Create and list projects; create, list and revoke keys                      |
+| `/v1/admin/model-prices`                | operator   | Add and list price versions                                                 |
+| `/v1/admin/dead-letters`                | operator   | List, retry and delete batches that could not be stored                     |
+| `GET /health/live`, `/health/ready`     | none       | Liveness, and readiness of Postgres and Redis                               |
 
 The worker serves the same two health checks on port 4110.
 

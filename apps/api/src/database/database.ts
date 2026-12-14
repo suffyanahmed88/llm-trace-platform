@@ -61,6 +61,13 @@ export class Database implements Queryable, OnApplicationShutdown {
   }
 }
 
+/** The row of a statement that always returns one. */
+export function single<Row>(rows: Row[]): Row {
+  const row = rows[0];
+  if (row === undefined) throw new Error('The statement returned no row');
+  return row;
+}
+
 async function rollback(client: PoolClient): Promise<Error | undefined> {
   try {
     await client.query('ROLLBACK');

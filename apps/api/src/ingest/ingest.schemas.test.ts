@@ -1,5 +1,6 @@
+import { jsonProblem } from '@llm-trace/contracts';
 import { describe, expect, it } from 'vitest';
-import { ingestBatchSchema, jsonProblem } from './ingest.schemas.js';
+import { ingestBatchSchema } from './ingest.schemas.js';
 
 const span = {
   id: 's1',

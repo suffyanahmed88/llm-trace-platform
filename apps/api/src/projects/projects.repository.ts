@@ -1,7 +1,7 @@
 import { type Project } from '@llm-trace/contracts';
 import { Injectable } from '@nestjs/common';
 import { type Position } from '../common/pagination.js';
-import { Database } from '../database/database.js';
+import { Database, single } from '../database/database.js';
 
 const COLUMNS = 'id, name, created_at AS "createdAt"';
 
@@ -14,9 +14,7 @@ export class ProjectsRepository {
       `INSERT INTO projects (name) VALUES ($1) RETURNING ${COLUMNS}`,
       [name],
     );
-    const project = rows[0];
-    if (project === undefined) throw new Error('INSERT returned no row');
-    return project;
+    return single(rows);
   }
 
   async find(projectId: string): Promise<Project | undefined> {
