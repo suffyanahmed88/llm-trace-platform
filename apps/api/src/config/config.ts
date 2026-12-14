@@ -20,6 +20,8 @@ const workerShape = {
   ...coreShape,
   /** Batches stored in parallel. Each uses one database connection while it runs. */
   INGEST_CONCURRENCY: positiveInt.default(4),
+  /** Serves the worker's health checks only. */
+  WORKER_PORT: positiveInt.default(4110),
 };
 
 const apiShape = {

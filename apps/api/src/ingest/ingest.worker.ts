@@ -40,6 +40,12 @@ export class IngestWorker implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
+  /** Rejects if the loop that takes jobs from the queue has ended or cannot reach Redis. */
+  async assertRunning(): Promise<void> {
+    if (this.worker?.isRunning() !== true) throw new Error('The ingest worker is not running');
+    await this.worker.waitUntilReady();
+  }
+
   /** Stops taking jobs and waits for running ones. The database pool closes in a later phase. */
   async onModuleDestroy(): Promise<void> {
     await this.worker?.close();

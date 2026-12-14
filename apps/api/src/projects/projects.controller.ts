@@ -74,7 +74,7 @@ export class ProjectsController {
     @Param('projectId', { schema: uuid }) projectId: string,
     @Query({ schema: pageQuerySchema }) query: PageQuery,
   ): Promise<Page<ApiKey>> {
-    if (!(await this.projects.exists(projectId))) throw notFound('Project');
+    if ((await this.projects.find(projectId)) === undefined) throw notFound('Project');
     const rows = await this.apiKeys.list(projectId, query.limit + 1, uuidCursor(query.cursor));
     return toPage(rows, query.limit, creationPosition);
   }

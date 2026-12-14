@@ -1,4 +1,6 @@
 import { loadWorkerConfig } from './config/config.js';
-import { startWorker } from './worker.module.js';
+import { createWorker } from './worker.module.js';
 
-await startWorker(loadWorkerConfig(process.env));
+const config = loadWorkerConfig(process.env);
+const app = await createWorker(config);
+await app.listen(config.WORKER_PORT);

@@ -2,6 +2,7 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { createWorker } from '../src/worker.module.js';
 import { testConfig } from './env.js';
 
 let app: NestExpressApplication;
@@ -25,6 +26,18 @@ describe('health', () => {
     await http()
       .get('/health/ready')
       .expect(200, { status: 'ok', checks: { postgres: 'up', redis: 'up' } });
+  });
+
+  it('reports the health of the worker', async () => {
+    const worker = await createWorker(testConfig());
+    await worker.init();
+    try {
+      await request(worker.getHttpServer())
+        .get('/health/ready')
+        .expect(200, { status: 'ok', checks: { postgres: 'up', queue: 'up' } });
+    } finally {
+      await worker.close();
+    }
   });
 
   it('is live but not ready when Redis and Postgres are unreachable', async () => {

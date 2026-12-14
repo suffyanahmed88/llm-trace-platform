@@ -11,7 +11,8 @@ import { AuthGuard } from './auth/auth.guard.js';
 import { ErrorFilter, validationPipe } from './common/errors.js';
 import { API_CONFIG, type ApiConfig } from './config/config.js';
 import { CoreModule } from './core.module.js';
-import { HealthController } from './health/health.controller.js';
+import { Database } from './database/database.js';
+import { HEALTH_CHECKS, type HealthChecks, HealthController } from './health/health.controller.js';
 import { DeadLettersController } from './ingest/dead-letters.controller.js';
 import { IngestController } from './ingest/ingest.controller.js';
 import { IngestQueue } from './ingest/ingest.queue.js';
@@ -20,10 +21,12 @@ import { MetricsRepository } from './metrics/metrics.repository.js';
 import { PricesController } from './prices/prices.controller.js';
 import { PricesRepository } from './prices/prices.repository.js';
 import { ApiKeysRepository } from './projects/api-keys.repository.js';
+import { CurrentProjectController } from './projects/current-project.controller.js';
 import { ProjectsController } from './projects/projects.controller.js';
 import { ProjectsRepository } from './projects/projects.repository.js';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
 import { RateLimiter } from './rate-limit/rate-limiter.js';
+import { RedisClient } from './redis/redis.js';
 import { TracesController } from './traces/traces.controller.js';
 import { TracesRepository } from './traces/traces.repository.js';
 
@@ -38,6 +41,7 @@ export class AppModule implements NestModule {
       controllers: [
         HealthController,
         ProjectsController,
+        CurrentProjectController,
         PricesController,
         DeadLettersController,
         IngestController,
@@ -46,6 +50,14 @@ export class AppModule implements NestModule {
       ],
       providers: [
         { provide: API_CONFIG, useValue: config },
+        {
+          provide: HEALTH_CHECKS,
+          inject: [Database, RedisClient],
+          useFactory: (db: Database, redis: RedisClient): HealthChecks => ({
+            postgres: () => db.query('SELECT 1'),
+            redis: () => redis.ping(),
+          }),
+        },
         ApiKeysRepository,
         ProjectsRepository,
         PricesRepository,

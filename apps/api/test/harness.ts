@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { type Project } from '@llm-trace/contracts';
-import { type INestApplicationContext } from '@nestjs/common';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import request, { type Test } from 'supertest';
 import { createApp } from '../src/app.js';
@@ -9,7 +8,7 @@ import { type ApiConfig, type WorkerConfig } from '../src/config/config.js';
 import { Database } from '../src/database/database.js';
 import { IngestQueue } from '../src/ingest/ingest.queue.js';
 import { type CreatedApiKey } from '../src/projects/projects.schemas.js';
-import { startWorker } from '../src/worker.module.js';
+import { createWorker } from '../src/worker.module.js';
 import { ADMIN_TOKEN, testConfig } from './env.js';
 
 type Method = 'get' | 'post' | 'delete';
@@ -41,7 +40,7 @@ export class Harness {
   readonly admin: ApiClient;
   readonly db: Database;
   readonly queue: IngestQueue;
-  private readonly workers: INestApplicationContext[] = [];
+  private readonly workers: NestExpressApplication[] = [];
 
   private constructor(
     readonly app: NestExpressApplication,
@@ -69,8 +68,9 @@ export class Harness {
 
   clientFor = (token: string) => new ApiClient(this.app, token);
 
-  async startWorker(): Promise<INestApplicationContext> {
-    const worker = await startWorker(this.config);
+  async startWorker(): Promise<NestExpressApplication> {
+    const worker = await createWorker(this.config);
+    await worker.init();
     this.workers.push(worker);
     return worker;
   }

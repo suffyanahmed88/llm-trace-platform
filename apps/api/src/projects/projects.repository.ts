@@ -19,9 +19,11 @@ export class ProjectsRepository {
     return project;
   }
 
-  async exists(projectId: string): Promise<boolean> {
-    const { rows } = await this.db.query('SELECT 1 FROM projects WHERE id = $1', [projectId]);
-    return rows.length > 0;
+  async find(projectId: string): Promise<Project | undefined> {
+    const { rows } = await this.db.query<Project>(`SELECT ${COLUMNS} FROM projects WHERE id = $1`, [
+      projectId,
+    ]);
+    return rows[0];
   }
 
   async list(limit: number, after?: Position): Promise<Project[]> {

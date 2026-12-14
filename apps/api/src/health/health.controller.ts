@@ -1,17 +1,19 @@
-import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { type Response } from 'express';
 import { z } from 'zod';
 import { Public } from '../auth/access.js';
-import { Database } from '../database/database.js';
-import { RedisClient } from '../redis/redis.js';
 
 const CHECK_TIMEOUT_MS = 2_000;
 
 const readinessSchema = z.object({
   status: z.enum(['ok', 'unavailable']),
-  checks: z.object({ postgres: z.enum(['up', 'down']), redis: z.enum(['up', 'down']) }),
+  checks: z.record(z.string(), z.enum(['up', 'down'])),
 });
+
+/** What a process needs in order to do its work. A check fails by rejecting. */
+export type HealthChecks = Record<string, () => Promise<unknown>>;
+export const HEALTH_CHECKS = Symbol('HEALTH_CHECKS');
 
 type Readiness = z.infer<typeof readinessSchema>;
 
@@ -19,10 +21,7 @@ type Readiness = z.infer<typeof readinessSchema>;
 @Public()
 @Controller('health')
 export class HealthController {
-  constructor(
-    private readonly db: Database,
-    private readonly redis: RedisClient,
-  ) {}
+  constructor(@Inject(HEALTH_CHECKS) private readonly checks: HealthChecks) {}
 
   /** Says only that the process can serve HTTP, so a database outage does not cause restarts. */
   @Get('live')
@@ -32,17 +31,18 @@ export class HealthController {
   }
 
   @Get('ready')
-  @ApiOperation({ summary: 'Readiness: Postgres and Redis are reachable' })
+  @ApiOperation({ summary: 'Readiness: every dependency is available' })
   @ApiResponse({ status: 200, standardSchema: readinessSchema })
   @ApiResponse({ status: 503, standardSchema: readinessSchema })
   async ready(@Res({ passthrough: true }) res: Response): Promise<Readiness> {
-    const [postgres, redis] = await Promise.all([
-      probe(this.db.query('SELECT 1')),
-      probe(this.redis.ping()),
-    ]);
-    const ok = postgres === 'up' && redis === 'up';
+    const checks = Object.fromEntries(
+      await Promise.all(
+        Object.entries(this.checks).map(async ([name, check]) => [name, await probe(check())]),
+      ),
+    ) as Readiness['checks'];
+    const ok = Object.values(checks).every((state) => state === 'up');
     res.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
-    return { status: ok ? 'ok' : 'unavailable', checks: { postgres, redis } };
+    return { status: ok ? 'ok' : 'unavailable', checks };
   }
 }
 

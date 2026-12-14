@@ -112,6 +112,11 @@ describe('API keys', () => {
     );
   });
 
+  it('tells a key which project it belongs to', async () => {
+    const res = await project.client.get('/v1/project').expect(200);
+    expect(res.body).toMatchObject({ id: project.id, name: 'Test project' });
+  });
+
   it('stops resolving a key once it is revoked, and revoking twice is harmless', async () => {
     const other = await api.createProject();
     const path = `/v1/admin/projects/${other.id}/api-keys/${other.apiKey.id}`;
