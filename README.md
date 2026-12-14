@@ -58,12 +58,12 @@ npm run build
 npm run db:migrate -w apps/api
 ```
 
-Start the three processes in separate terminals. The API also needs port 4100 and the worker port 4110.
+Start the three processes in separate terminals. The worker uses port 4110 for its health checks.
 
 ```sh
 npm start -w apps/api             # http://localhost:4100
 npm run start:worker -w apps/api
-npm start -w apps/dashboard       # http://localhost:4101, or "npm run dev" for live reload
+npm start -w apps/dashboard       # http://localhost:4101; "npm run dev -w apps/dashboard" reloads on changes
 ```
 
 ### Use the API directly
