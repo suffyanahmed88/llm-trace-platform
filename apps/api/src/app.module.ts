@@ -14,6 +14,8 @@ import { CoreModule } from './core.module.js';
 import { Database } from './database/database.js';
 import { DatasetsController } from './datasets/datasets.controller.js';
 import { DatasetsRepository } from './datasets/datasets.repository.js';
+import { ComparisonController } from './evaluations/comparison.controller.js';
+import { ComparisonRepository } from './evaluations/comparison.repository.js';
 import { EvaluationQueue } from './evaluations/evaluation.queue.js';
 import { EvaluationsController } from './evaluations/evaluations.controller.js';
 import { RunsRepository } from './evaluations/runs.repository.js';
@@ -54,6 +56,7 @@ export class AppModule implements NestModule {
         MetricsController,
         DatasetsController,
         EvaluationsController,
+        ComparisonController,
       ],
       providers: [
         { provide: API_CONFIG, useValue: config },
@@ -74,6 +77,7 @@ export class AppModule implements NestModule {
         DatasetsRepository,
         EvaluationQueue,
         RunsRepository,
+        ComparisonRepository,
         RateLimiter,
         // Order matters: the rate limit applies to the principal that AuthGuard established.
         { provide: APP_GUARD, useClass: AuthGuard },

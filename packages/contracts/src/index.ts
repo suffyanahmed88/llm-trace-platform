@@ -1,3 +1,4 @@
+export * from './comparisons.js';
 export * from './datasets.js';
 export * from './evaluations.js';
 export * from './json.js';

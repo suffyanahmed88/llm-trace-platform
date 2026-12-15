@@ -170,6 +170,26 @@ flowchart LR
 - **Scoring survives crashes** and does not pay for a judge call twice, except in one small window.
   [ADR 3](adr/0003-evaluation-scoring.md) explains how, and describes the window.
 
+### Comparing two runs
+
+`GET /v1/evaluation-runs/:runId/comparison` compares a run with a baseline on the same dataset version. It pairs the
+items: for each scorer, an item improved, regressed, stayed unchanged, or cannot be compared.
+
+- **Passing decides.** An item improved if it passes now and did not before. A judge score that moves from 4 to 5
+  without crossing the pass mark counts as unchanged. An item on which the variant failed did not pass.
+- **Not comparable** are items for which one of the runs has no score: no result, a scorer error, or a skipped score.
+  They are counted and listed, and are not part of the difference. A scorer with other settings, another version or
+  another judge is not comparable at all.
+- **The difference** between the pass rates comes with a 95% interval for paired proportions (Newcombe 1998, method
+  10), which suits small samples. Its tests use the values published in the paper.
+- **The verdict** names an improvement or a regression only if an exact McNemar test supports it, with Holm's adjustment
+  for several scorers. Otherwise it is "no clear difference", which does not mean that the runs are equal. Fewer than
+  six changed items can never be enough. The interval is not adjusted, so it can exclude zero while the verdict says that
+  nothing is clear.
+
+The test assumes that the items are a sample of what matters and independent of each other. A dataset of near-duplicates
+looks more certain than it is.
+
 ### The judge
 
 The worker talks to the judge through a small interface with two implementations. `fake` is the default. It compares

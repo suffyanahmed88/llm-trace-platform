@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  type ComparedItem,
+  type Comparison,
   type EvaluationResult,
   type EvaluationRun,
   type EvaluationRunDetail,
@@ -351,6 +353,183 @@ describe('scoring', () => {
     expect(await api.waitForScores(client, 'poison')).toMatchObject({ scorers: [{ errors: 1 }] });
     const { data } = await listResults(client, 'poison');
     expect(data[0]?.scores).toMatchObject([{ state: 'error', code: 'worker_crashed' }]);
+  });
+});
+
+describe('comparison', () => {
+  let api: Harness;
+  let project: TestProject;
+  let client: ApiClient;
+  const KEYS = [...TEN, 'k', 'l'];
+
+  beforeAll(async () => {
+    api = await Harness.start();
+    await api.startWorker();
+    project = await api.createProject();
+    client = project.client;
+    await publish(client, ...KEYS);
+  });
+  afterAll(() => api.stop());
+
+  /** Scores one run. Every item that is not mentioned gets the right answer. */
+  const run = async (
+    runId: string,
+    outputs: Record<string, 'right' | 'wrong' | 'fails' | 'missing'>,
+    overrides?: object,
+  ) => {
+    await createRun(client, runId, overrides).expect(201);
+    const results = KEYS.flatMap((itemKey): object[] => {
+      const outcome = outputs[itemKey] ?? 'right';
+      if (outcome === 'missing') return [];
+      if (outcome === 'fails') return [{ itemKey, error: 'The model timed out' }];
+      return [{ itemKey, output: outcome === 'right' ? `answer ${itemKey}` : 'wrong' }];
+    });
+    await submit(client, runId, ...results).expect(202);
+    await client.post(path(runId, '/finish')).expect(200);
+    await api.waitForScores(client, runId);
+  };
+
+  const compare = async (runId: string, baseline: string) => {
+    const res = await client.get(path(runId, `/comparison?baseline=${baseline}`)).expect(200);
+    return res.body as Comparison;
+  };
+  const items = async (runId: string, query: string) => {
+    const res = await client.get(path(runId, `/comparison/items?${query}`)).expect(200);
+    return res.body as Page<ComparedItem>;
+  };
+
+  it('pairs the items and shows those that cannot be compared', async () => {
+    await run('before', { a: 'wrong', b: 'wrong', c: 'wrong', d: 'missing', e: 'fails' });
+    await run('after', { b: 'wrong', c: 'fails', e: 'right', f: 'wrong', g: 'missing' });
+    const { run: now, baseline, scorers } = await compare('after', 'before');
+
+    expect(now).toMatchObject({ id: 'after', items: { total: 12, failed: 1, missing: 1 } });
+    expect(baseline).toMatchObject({ id: 'before', items: { failed: 1, missing: 1 } });
+    // Better: a, e. Worse: f. Not comparable: d and g. The variant failing is a wrong answer.
+    expect(scorers).toMatchObject([
+      {
+        scorer: 'exact',
+        problem: null,
+        improved: 2,
+        regressed: 1,
+        unchanged: 7,
+        notComparable: 2,
+        baselinePassed: 6,
+        passed: 7,
+        pValue: 1,
+        verdict: 'no_clear_difference',
+      },
+    ]);
+    expect(scorers[0]?.difference?.passRate).toBeCloseTo(0.1);
+    expect(scorers[0]?.difference?.low).toBeLessThan(0);
+
+    const all = await items('after', 'baseline=before&scorer=exact');
+    expect(all.data.map(({ itemKey, change }) => `${itemKey} ${change}`)).toEqual([
+      'a improved',
+      'b unchanged',
+      'c unchanged',
+      'd not_comparable',
+      'e improved',
+      'f regressed',
+      'g not_comparable',
+      ...['h', 'i', 'j', 'k', 'l'].map((key) => `${key} unchanged`),
+    ]);
+    const { data } = await items('after', 'baseline=before&scorer=exact&change=improved&limit=1');
+    expect(data).toMatchObject([
+      {
+        itemKey: 'a',
+        input: 'question a',
+        run: { status: 'succeeded', output: 'answer a', score: { passed: true } },
+        baseline: { status: 'succeeded', output: 'wrong', score: { passed: false } },
+      },
+    ]);
+    const missing = 'baseline=before&scorer=exact&change=not_comparable';
+    expect((await items('after', missing)).data).toMatchObject([
+      { itemKey: 'd', baseline: { status: 'missing', output: null, score: null } },
+      { itemKey: 'g', run: { status: 'missing', output: null, score: null } },
+    ]);
+  });
+
+  it('calls a difference real only if enough items changed', async () => {
+    const wrong = (...keys: string[]) =>
+      Object.fromEntries(keys.map((key) => [key, 'wrong' as const]));
+    await run('five-wrong', wrong('a', 'b', 'c', 'd', 'e'));
+    await run('six-wrong', wrong('a', 'b', 'c', 'd', 'e', 'f'));
+    await run('all-right', {});
+    const verdict = async (runId: string, baseline: string) =>
+      (await compare(runId, baseline)).scorers[0]?.verdict;
+    expect(await verdict('five-wrong', 'all-right')).toBe('no_clear_difference');
+    expect(await verdict('six-wrong', 'all-right')).toBe('regressed');
+    expect(await verdict('all-right', 'six-wrong')).toBe('improved');
+
+    // The same six items with three scorers: each alone would be significant, together they are not.
+    const scorers = ['one', 'two', 'three'].map((name) => ({ ...exact, name }));
+    const others = scorers.map((scorer, n) => (n === 0 ? scorer : { ...scorer, type: 'contains' }));
+    await run('three-before', {}, { scorers: others });
+    await run('three-after', wrong('a', 'b', 'c', 'd', 'e', 'f'), { scorers: others });
+    const three = await compare('three-after', 'three-before');
+    expect(three.scorers.map((scorer) => [scorer.regressed, scorer.verdict])).toEqual(
+      Array.from({ length: 3 }, () => [6, 'no_clear_difference']),
+    );
+  });
+
+  it('does not compare scores that were made in different ways', async () => {
+    const own = { ...exact, name: 'own' };
+    const judge = { judgeBudgetUsd: '0' };
+    const before = [{ ...exact, ignoreCase: true }, own, judged];
+    await run('judged-before', {}, { scorers: before, ...judge });
+    await run('judged-after', {}, { scorers: [exact, judged, { ...own, name: 'new' }], ...judge });
+    await api.db.query(
+      `UPDATE evaluation_runs SET judge_model = 'another' WHERE project_id = $1 AND id = $2`,
+      [project.id, 'judged-before'],
+    );
+    const { scorers } = await compare('judged-after', 'judged-before');
+    expect(scorers.map(({ scorer, problem }) => [scorer, problem])).toEqual([
+      ['exact', 'different_definition'],
+      ['quality', 'different_judge'],
+      ['new', 'only_in_run'],
+      ['own', 'only_in_baseline'],
+    ]);
+    for (const scorer of scorers) {
+      expect(scorer).toMatchObject({
+        verdict: 'not_comparable',
+        notComparable: 12,
+        unchanged: 0,
+        difference: null,
+        pValue: null,
+      });
+    }
+    const { data } = await items('judged-after', 'baseline=judged-before&scorer=exact');
+    expect(new Set(data.map(({ change }) => change))).toEqual(new Set(['not_comparable']));
+  });
+
+  it('rejects runs on different dataset versions and of other projects', async () => {
+    await publish(client, 'a', 'b');
+    await createRun(client, 'other-version', { datasetVersion: 2 }).expect(201);
+    const res = await client
+      .get(path('all-right', '/comparison?baseline=other-version'))
+      .expect(409);
+    expect(res.body).toMatchObject({ error: { code: 'different_dataset_version' } });
+    await client.get(path('all-right', '/comparison')).expect(400);
+    await client.get(path('all-right', '/comparison?baseline=nope')).expect(404);
+    const unknown = '/comparison/items?baseline=six-wrong&scorer=nope';
+    await client.get(path('all-right', unknown)).expect(400);
+
+    const stranger = (await api.createProject()).client;
+    await publish(stranger, ...KEYS);
+    await createRun(stranger, 'all-right').expect(201);
+    // Neither as the run nor as the baseline.
+    await stranger.get(path('six-wrong', '/comparison?baseline=all-right')).expect(404);
+    await stranger.get(path('all-right', '/comparison?baseline=six-wrong')).expect(404);
+    const listed = '/comparison/items?baseline=six-wrong&scorer=exact';
+    await stranger.get(path('all-right', listed)).expect(404);
+
+    // The same IDs in both projects must not mix: here the run has no results yet.
+    await createRun(stranger, 'six-wrong').expect(201);
+    const own = await stranger.get(path('all-right', '/comparison?baseline=six-wrong')).expect(200);
+    expect((own.body as Comparison).scorers).toMatchObject([
+      { improved: 0, regressed: 0, unchanged: 0, notComparable: 12, verdict: 'not_comparable' },
+    ]);
   });
 });
 

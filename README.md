@@ -4,8 +4,8 @@ Tracing for LLM applications. A TypeScript SDK records traces: trees of LLM, too
 service stores them asynchronously and calculates token costs. A dashboard shows individual traces, and cost, latency
 and errors over time.
 
-**Status:** the SDK, the API with its worker, and the dashboard work today. Datasets and evaluations work through the
-API; comparing runs and their dashboard pages are next on the [roadmap](#roadmap).
+**Status:** the SDK, the API with its worker, and the dashboard work today. Datasets, evaluations and the comparison of
+runs work through the API only; the [roadmap](#roadmap) lists what is not built yet.
 
 ![Metrics page with cost, tokens, latency and error rate of a demo project](docs/images/metrics.png)
 
@@ -24,6 +24,8 @@ _Screenshots of the running dashboard. All data in them is invented and comes fr
 - **Aggregate** cost, tokens, p50/p95 latency and error rate by model and time bucket.
 - **Evaluate** a prompt or model against a versioned dataset, with deterministic scorers and an optional LLM judge with
   a budget. Missing items and scorer errors are shown, never hidden in an average.
+- **Compare** two runs on the same dataset version item by item, with an interval for paired data and a verdict only
+  when the changed items support one.
 - **Isolate projects.** Each project has its own hashed, revocable API keys, and every query is scoped by the key.
 
 [docs/architecture.md](docs/architecture.md) describes the design, the data model and all resource limits. Three
@@ -121,6 +123,7 @@ curl -s 'localhost:4100/v1/metrics/llm?from=2026-06-01T00:00:00Z&to=2026-06-02T0
 | `PUT /v1/evaluation-runs/:runId`        | API key    | Create an evaluation run; `GET` returns its progress and summary            |
 | `GET /v1/evaluation-runs`               | API key    | List runs; filter by dataset                                                |
 | `.../evaluation-runs/:runId/results`    | API key    | Submit outputs; list items with their scores, optionally only problems      |
+| `.../evaluation-runs/:runId/comparison` | API key    | Compare with a baseline; `.../items` lists the items that changed           |
 | `.../:runId/finish`, `.../cancel`       | API key    | Stop taking results; stop scoring                                           |
 | `/v1/admin/projects`, `.../api-keys`    | operator   | Create and list projects; create, list and revoke keys                      |
 | `/v1/admin/model-prices`                | operator   | Add and list price versions                                                 |
@@ -184,9 +187,12 @@ docs/                 architecture and decision records
 
 Not built yet, in the planned order:
 
-1. **Evaluations:** comparison of runs to catch regressions, a command for CI, and dashboard pages.
-2. **Operations:** a metrics endpoint, retention, a runbook, a load test and a threat model.
-3. **Further metrics**, such as breakdowns by environment, user and span type.
+1. **Evaluations:** a command that fails a CI job on a regression, with an example that needs no key, and dashboard
+   pages for datasets, runs and comparisons.
+2. **Repository upkeep:** automated dependency updates (Dependabot), a secret scan in CI, and actions pinned to commit
+   hashes.
+3. **Operations:** a metrics endpoint, retention, a runbook, a load test and a threat model.
+4. **Further metrics**, such as breakdowns by environment, user and span type.
 
 ## License
 
